@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#17202b" />
+    <link rel="icon" href="/mark.svg" />
+    <link rel="stylesheet" href="/style.css" />
+    <title>Dellivery · Recovery desk</title>
+  </head>
+  <body>
+    <header>
+      <div class="brand"><img src="/mark.svg" alt="" />Dellivery</div>
+      <span class="divider"></span><strong id="title">Delivery support</strong>
+      <div class="stretch"></div>
+      <a id="nav" href="/ops">Operations</a>
+    </header>
+    <main id="desk" hidden>
+      <div class="heading">
+        <div>
+          <p class="eyebrow" id="mode">OPERATIONS</p>
+          <h1>Recovery desk</h1>
+        </div>
+        <span id="sync" role="status">Opening inbox…</span>
+      </div>
+      <section id="metrics" aria-label="Cohort metrics"></section>
+      <div class="layout">
+        <section class="panel queue">
+          <div class="row">
+            <h2>Shipments <small id="count"></small></h2>
+            <button id="refresh" class="quiet">Refresh</button>
+          </div>
+          <div class="filters">
+            <input
+              type="search"
+              id="search"
+              placeholder="Find a waybill or brand"
+              aria-label="Search shipments"
+            />
+            <select id="phase" aria-label="Status">
+              <option value="">All statuses</option>
+              <option>open</option>
+              <option>queued</option>
+              <option>review</option>
+              <option>human</option>
+              <option>closed</option>
+              <option>stopped</option>
+            </select>
+            <select id="reason" aria-label="Failure reason">
+              <option value="">All reasons</option>
+            </select>
+          </div>
+          <div id="list"></div>
+          <button class="quiet" id="more" hidden>Show more</button>
+        </section>
+        <section class="panel case">
+          <div id="details"></div>
+          <div class="tabs">
+            <button class="selected" id="thread">Conversation</button
+            ><button id="history">Timeline</button>
+          </div>
+          <div id="conversation" role="log"></div>
+          <div class="actions">
+            <div class="row wrap">
+              <button id="verify">Open customer chat</button
+              ><button id="take" class="outline">Take over</button
+              ><button id="check" class="outline" hidden>Check carrier</button
+              ><button id="delivered" hidden>Simulate delivery</button>
+            </div>
+            <form id="manual" hidden>
+              <select aria-label="Approved reply" id="template">
+                <option value="manual">Offer help</option>
+                <option value="slot">Ask for a window</option>
+                <option value="address">Request address</option>
+                <option value="help">Offer text support</option></select
+              ><button>Send as operator</button>
+            </form>
+            <div id="identity" hidden>
+              <p>
+                Confirm the customer’s identity through your trusted support channel. This link grants
+                access to one shipment for 15 minutes.
+              </p>
+              <button id="issue">Identity verified</button>
+              <button class="quiet" id="cancel">Cancel</button>
+            </div>
+            <a id="customerLink" target="_blank" rel="noopener noreferrer" hidden
+              >Launch secure chat in a new tab</a
+            >
+          </div>
+        </section>
+      </div>
+    </main>
+    <main id="customer" hidden>
+      <section id="intro" class="panel">
+        <p class="eyebrow">DELLIVERY &nbsp; / &nbsp; BROWSER DEMO</p>
+        <h1>Missed a delivery?</h1>
+        <p>
+          Try choosing a new time in your preferred language. This practice chat only records simulated
+          availability. Use fictional details.
+        </p>
+        <label for="locale">Reply language</label>
+        <select id="locale">
+          <option value="en">English</option>
+          <option value="hi">हिन्दी</option>
+          <option value="hinglish">Hinglish</option>
+          <option value="ta">தமிழ்</option>
+        </select>
+        <button id="start">Start practice chat</button>
+      </section>
+      <section class="panel chat" id="room" hidden>
+        <div class="row top">
+          <div class="avatar"><img src="/mark.svg" alt="" /></div>
+          <div>
+            <h2>Dellivery support</h2>
+            <small id="subtitle"></small>
+          </div>
+          <div class="stretch"></div>
+          <button class="outline" id="call">Voice call</button
+          ><button class="quiet" id="exit">Exit</button>
+        </div>
+        <div id="incoming" hidden>
+          <strong>Incoming delivery call</strong> <button id="answer">Answer</button>
+          <button id="decline" class="quiet">Decline</button>
+        </div>
+        <div id="messages" role="log" aria-live="polite"></div>
+        <div id="voice" hidden>
+          <div class="row wrap">
+            <strong id="status" role="status"></strong><button class="quiet" id="replay">Replay</button
+            ><button class="quiet" id="interrupt">Interrupt</button><button id="hangup">Hang up</button>
+          </div>
+          <p id="disclosure"></p>
+          <div class="row wrap">
+            <button id="consent">I agree · Enable microphone</button
+            ><button id="mic" hidden>Speak</button><button id="finish" hidden>Finish</button>
+          </div>
+        </div>
+        <div class="compose">
+          <div id="choices"></div>
+          <form id="send">
+            <input
+              id="text"
+              placeholder="Type a message"
+              maxlength="1000"
+              autocomplete="off"
+              required
+              aria-label="Your message"
+            /><button>Send</button>
+          </form>
+          <div class="row wrap">
+            <button class="quiet" id="help">Human support</button
+            ><button class="quiet" id="address">Address form</button
+            ><button class="quiet" id="stop">STOP</button><small id="expiry"></small>
+          </div>
+        </div>
+        <form id="addressForm" hidden>
+          <strong>Secure address correction</strong>
+          <label>House number and street<input name="line1" maxlength="120" required /></label
+          ><label>Landmark<input name="landmark" maxlength="120" required /></label
+          ><label>City<input name="city" maxlength="100" required /></label
+          ><label>PIN<input name="pincode" inputmode="numeric" pattern="[1-9][0-9]{5}" required /></label
+          ><button>Check and review</button><button class="quiet" id="back" type="button">Back</button>
+        </form>
+      </section>
+    </main>
+    <p id="notice" role="alert"></p>
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>

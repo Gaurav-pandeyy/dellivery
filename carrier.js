@@ -1,9 +1,14 @@
 // One sliding-window reservation table for polling, evaluation, customer and operator calls.
-const sleep = ms=>new Promise(resolve=>setTimeout(resolve,ms))
-export const hash=async x=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(x))),n=>n.toString(16).padStart(2,'0')).join('')
-export async function carrier(s,db,request=fetch){
-  const sql=(q,...args)=>db.prepare(q).bind(...args)
-  const fail=status=>{throw Object.assign(Error('Carrier unavailable'),{status})}
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+export const hash = async (x) =>
+  Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(x))), (n) =>
+    n.toString(16).padStart(2, '0'),
+  ).join('')
+export async function carrier(s, db, request = fetch) {
+  const sql = (q, ...args) => db.prepare(q).bind(...args)
+  const fail = (status) => {
+    throw Object.assign(Error('Carrier unavailable'), { status })
+  }
   await sql('CREATE TABLE IF NOT EXISTS eval_limits(k TEXT PRIMARY KEY, next_ms INTEGER)').run()
   const tenant = await hash(s.token)
   const path = 'shipments/' + encodeURIComponent(s.awb)
@@ -58,7 +63,7 @@ export async function carrier(s,db,request=fetch){
           Date.now() + (Number(r.headers.get('Retry-After')) || 60) * 1000,
           tenant,
         ).run()
-      if (i < 3) await sleep(350 * 2 ** i + Math.random()*120)
+      if (i < 3) await sleep(350 * 2 ** i + Math.random() * 120)
     }
     fail(503)
   }
@@ -67,27 +72,27 @@ export async function carrier(s,db,request=fetch){
     if (shipment.awb !== s.awb) fail(502)
     return shipment
   }
-  async function pin(code){
-    if(!/^[1-9][0-9]{5}$/.test(code))return false
-    const result=await call('pincodes/'+code)
-    return result.valid===true&&result.serviceable===true&&String(result.pincode)===code
+  async function pin(code) {
+    if (!/^[1-9][0-9]{5}$/.test(code)) return false
+    const result = await call('pincodes/' + code)
+    return result.valid === true && result.serviceable === true && String(result.pincode) === code
   }
-  async function write(p,applied){
-    const receipt=await call(path+'/'+p.tool,p.body,applied)
-    if(receipt?.awb===s.awb&&applied(receipt))return receipt
+  async function write(p, applied) {
+    const receipt = await call(path + '/' + p.tool, p.body, applied)
+    if (receipt?.awb === s.awb && applied(receipt)) return receipt
     return read()
   }
-  async function* pages(filter){
-    let page=1
-    const seen=new Set()
-    while(page!=null){
-      if(!/^[1-9][0-9]*$/.test(page)||seen.has(String(page)))fail(502)
+  async function* pages(filter) {
+    let page = 1
+    const seen = new Set()
+    while (page != null) {
+      if (!/^[1-9][0-9]*$/.test(page) || seen.has(String(page))) fail(502)
       seen.add(String(page))
-      const d=await call('ndr?'+filter+'&page='+page+'&per_page=50')
-      if(!Array.isArray(d.data))fail(502)
+      const d = await call('ndr?' + filter + '&page=' + page + '&per_page=50')
+      if (!Array.isArray(d.data)) fail(502)
       yield d.data
-      page=d.next_page
+      page = d.next_page
     }
   }
-  return {read,pin,write,pages,call}
+  return { read, pin, write, pages, call }
 }

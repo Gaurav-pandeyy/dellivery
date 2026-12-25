@@ -1,5 +1,5 @@
-import {carrier} from './carrier.js'
-import {open,turn} from './flow.js'
+import { carrier } from './carrier.js'
+import { open, turn } from './flow.js'
 // Portable handler for the evaluator. D1 or the local SQLite adapter owns state.
 export async function evalHooks(req, env) {
   const response = (body, status = 200) =>
@@ -13,8 +13,6 @@ export async function evalHooks(req, env) {
   const sql = (q, ...args) => db.prepare(q).bind(...args)
   const bytes = (x) => new TextEncoder().encode(x)
   const digest = async (x) => new Uint8Array(await crypto.subtle.digest('SHA-256', bytes(x)))
-  const hex = (a) => Array.from(a, (b) => b.toString(16).padStart(2, '0')).join('')
-  const hash = async (x) => hex(await digest(x))
   const key = await crypto.subtle.importKey('raw', await digest(env.EVAL_SECRET), 'AES-GCM', false, [
     'encrypt',
     'decrypt',
@@ -95,19 +93,19 @@ export async function evalHooks(req, env) {
     // carrier reconciliation and the conditional state update for every reply.
     return await handleTurn()
     async function handleTurn() {
-      const io=await carrier(s,db)
-      io.save=store
+      const io = await carrier(s, db)
+      io.save = store
       let text
       if (start) {
         let event
-        for await(const page of io.pages('awb='+encodeURIComponent(s.awb))){
-          event=page.find(x=>x.awb===s.awb)
-          if(event)break
+        for await (const page of io.pages('awb=' + encodeURIComponent(s.awb))) {
+          event = page.find((x) => x.awb === s.awb)
+          if (event) break
         }
-        if(!event?.ndr_id)fail(404)
-        text=open(s,event,await io.read())
-      }else{
-        text=await turn(s,input.text,io)
+        if (!event?.ndr_id) fail(404)
+        text = open(s, event, await io.read())
+      } else {
+        text = await turn(s, input.text, io)
       }
       await store()
       return response({ ...(start ? { conversation_id: id } : {}), messages: text ? [{ text }] : [] })

@@ -1,0 +1,23 @@
+services:
+  - type: web
+    name: dellivery-ndr-recovery
+    runtime: node
+    region: singapore
+    plan: free
+    buildCommand: npm test
+    startCommand: node server.js
+    healthCheckPath: /api/health
+    autoDeployTrigger: "off"
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: HOST
+        value: "0.0.0.0"
+      - key: ENABLE_EVAL
+        value: "1"
+      - key: EVAL_SECRET
+        generateValue: true
+      - key: OPS_PASSWORD
+        generateValue: true
+      - key: STATE_SECRET
+        generateValue: true

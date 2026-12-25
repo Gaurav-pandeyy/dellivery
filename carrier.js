@@ -1,0 +1,93 @@
+// One sliding-window reservation table for polling, evaluation, customer and operator calls.
+const sleep = ms=>new Promise(resolve=>setTimeout(resolve,ms))
+export const hash=async x=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(x))),n=>n.toString(16).padStart(2,'0')).join('')
+export async function carrier(s,db,request=fetch){
+  const sql=(q,...args)=>db.prepare(q).bind(...args)
+  const fail=status=>{throw Object.assign(Error('Carrier unavailable'),{status})}
+  await sql('CREATE TABLE IF NOT EXISTS eval_limits(k TEXT PRIMARY KEY, next_ms INTEGER)').run()
+  const tenant = await hash(s.token)
+  const path = 'shipments/' + encodeURIComponent(s.awb)
+  async function call(route, body, applied) {
+    const headers = { Authorization: 'Bearer ' + s.token }
+    if (body) {
+      headers['Content-Type'] = 'application/json'
+      headers['Idempotency-Key'] = await hash(JSON.stringify([tenant, s.ndr, route, body]))
+    }
+    for (let i = 0; i < 4; i++) {
+      await sql('CREATE TABLE IF NOT EXISTS eval_calls(k TEXT,at_ms INTEGER)').run()
+      while (true) {
+        const now = Date.now()
+        await sql('DELETE FROM eval_calls WHERE at_ms<=?', now - 60100).run()
+        const reserved = await sql(
+          'INSERT INTO eval_calls(k,at_ms) SELECT ?,? WHERE (SELECT COUNT(*) FROM eval_calls WHERE k=?)<30 AND COALESCE((SELECT next_ms FROM eval_limits WHERE k=?),0)<=? RETURNING at_ms',
+          tenant,
+          now,
+          tenant,
+          tenant,
+          now,
+        ).first()
+        if (reserved) break
+        const retry = await sql(
+          'SELECT max(COALESCE((SELECT next_ms FROM eval_limits WHERE k=?),0),CASE WHEN count(*)>=30 THEN min(at_ms)+60100 ELSE 0 END) AS due FROM eval_calls WHERE k=?',
+          tenant,
+          tenant,
+        ).first()
+        await sleep(Math.max(50, retry.due - Date.now()))
+      }
+      let r
+      try {
+        r = await request('https://d2fx6o52qv8n2b.cloudfront.net/v1/' + route, {
+          method: body ? 'POST' : 'GET',
+          headers,
+          body: body ? JSON.stringify(body) : undefined,
+          redirect: 'error',
+          signal: AbortSignal.timeout(8000),
+        })
+        if (r.ok) return await r.json()
+      } catch {}
+      if (applied && (!r || r.status >= 500 || r.ok)) {
+        const actual = await read()
+        if (applied(actual)) return actual
+        if (actual.opted_out || actual.status !== 'NDR') fail(409)
+      }
+      if (r && !r.ok && r.status !== 429 && r.status < 500)
+        fail([401, 403, 404].includes(r.status) ? r.status : 422)
+      if (r?.status === 429)
+        await sql(
+          'INSERT INTO eval_limits(next_ms,k) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET next_ms=max(next_ms,excluded.next_ms)',
+          Date.now() + (Number(r.headers.get('Retry-After')) || 60) * 1000,
+          tenant,
+        ).run()
+      if (i < 3) await sleep(350 * 2 ** i + Math.random()*120)
+    }
+    fail(503)
+  }
+  async function read() {
+    const shipment = await call(path)
+    if (shipment.awb !== s.awb) fail(502)
+    return shipment
+  }
+  async function pin(code){
+    if(!/^[1-9][0-9]{5}$/.test(code))return false
+    const result=await call('pincodes/'+code)
+    return result.valid===true&&result.serviceable===true&&String(result.pincode)===code
+  }
+  async function write(p,applied){
+    const receipt=await call(path+'/'+p.tool,p.body,applied)
+    if(receipt?.awb===s.awb&&applied(receipt))return receipt
+    return read()
+  }
+  async function* pages(filter){
+    let page=1
+    const seen=new Set()
+    while(page!=null){
+      if(!/^[1-9][0-9]*$/.test(page)||seen.has(String(page)))fail(502)
+      seen.add(String(page))
+      const d=await call('ndr?'+filter+'&page='+page+'&per_page=50')
+      if(!Array.isArray(d.data))fail(502)
+      yield d.data
+      page=d.next_page
+    }
+  }
+  return {read,pin,write,pages,call}
+}

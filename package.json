@@ -1,0 +1,10 @@
+{
+  "name":"dellivery-ndr","type":"module","private":true,"version":"2.0.0",
+  "engines":{"node":">=22.14"},
+  "scripts":{
+    "start":"node --env-file-if-exists=.env server.js",
+    "test":"node --test test/*.test.js && node test/eval-local.mjs && node test/eval-confirmation.mjs",
+    "evaluate":"node scripts/evaluate.js",
+    "sandbox":"node --env-file-if-exists=.env scripts/sandbox.js"
+  }
+}

@@ -19,7 +19,7 @@ export const yes = (t) =>
   )
 export const no = (t) => /^(?:no|nope|no thanks|nahin?|nhi|नहीं|नही|இல்லை|illa)$/u.test(t)
 export const stop = (text) =>
-  /^(?:(?:please |pls )?stop(?:\s+please|[ ,]+(?:bhejna band karo|sending|contacting|calling|messaging|messages|all|now|sms|texting|kar|karo|करो|चाहिए)(?:\s.*)?)?|unsubscribe|opt[ -]?out|do not contact me|don't contact me|मैसेज बंद करो|संदेश बंद करें|செய்திகளை நிறுத்துங்கள்|செய்தி வேண்டாம்|message bhejna band karo)$/u.test(
+  /^(?:(?:please |pls )?stop(?:\s+please|[ ,]+(?:bhejna band karo|sending|contacting|calling|messaging|messages|all|now|sms|texting|kar|karo|करो|चाहिए)(?:\s.*)?)?|unsubscribe|opt[ -]?out|(?:do not|don't) (?:contact|message|text|call) me(?: again| anymore)?|मैसेज बंद करो|संदेश बंद करें|अब मैसेज मत भेजो|செய்திகளை நிறுத்துங்கள்|செய்தி வேண்டாம்|இனி செய்தி அனுப்ப வேண்டாம்|message bhejna band karo)$/u.test(
     normal(text),
   )
 export const blocked = (t) =>

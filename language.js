@@ -14,7 +14,7 @@ export const normal = (value) =>
     .replace(/\s+/g, ' ')
     .trim()
 export const yes = (t) =>
-  /^(?:yes(?:,? (?:please|correct|confirm|that's right|do it|that works))?|i confirm|confirmed?|confirm|sure|okay|ok|y|haa?n(?:,? (?:ji|sahi hai|kar do|theek hai))?|ji haan|haanji|जी हाँ|जी हां|जी|हाँ|हां|हाँ,? सही है|हां,? सही है|ठीक है|कर दो|पुष्टि करें|ஆம்(?:,? சரி)?|ஆமாம்|சரி|aama)$/u.test(
+  /^(?:yes(?:,? (?:please|correct|confirm|that's right|do it|that works))?|i confirm|confirmed|confirm|sure|okay|ok|y|haa?n(?:,? (?:ji|sahi hai|kar do|theek hai))?|ji haan|haanji|जी हाँ|जी हां|जी|हाँ|हां|हाँ,? सही है|हां,? सही है|ठीक है|कर दो|पुष्टि करें|ஆம்(?:,? சரி)?|ஆமாம்|சரி|aama)$/u.test(
     t,
   )
 export const no = (t) => /^(?:no|nope|no thanks|nahin?|nhi|नहीं|नही|இல்லை|illa)$/u.test(t)

@@ -15,7 +15,7 @@ const time = () => Date.now()
 export function vault(db, secret) {
   const key = digest(secret)
   db.exec(
-    'CREATE TABLE IF NOT EXISTS cases (id TEXT PRIMARY KEY, data BLOB, expires INTEGER); CREATE TABLE IF NOT EXISTS suppression(id TEXT PRIMARY KEY)',
+    'CREATE TABLE IF NOT EXISTS cases (id TEXT PRIMARY KEY, data BLOB, expires INTEGER); CREATE TABLE IF NOT EXISTS suppression(id TEXT PRIMARY KEY); CREATE TABLE IF NOT EXISTS retired(id TEXT PRIMARY KEY)',
   )
   function save(s) {
     if (s.demo) return
@@ -44,7 +44,12 @@ export function vault(db, secret) {
   return {
     save,
     load,
-    remove: (id) => db.prepare('DELETE FROM cases WHERE id=?').run(id),
+    remove(s) {
+      if (s.demo) return
+      db.prepare('INSERT OR IGNORE INTO retired VALUES(?)').run(digest(s.id+'|'+s.ndr).toString('hex'))
+      db.prepare('DELETE FROM cases WHERE id=?').run(s.id)
+    },
+    retired: (id, ndr) => !!db.prepare('SELECT 1 FROM retired WHERE id=?').get(digest(id+'|'+ndr).toString('hex')),
     suppressed: (id) => !!db.prepare('SELECT 1 FROM suppression WHERE id=?').get(id),
     suppress: (id) => db.prepare('INSERT OR IGNORE INTO suppression VALUES(?)').run(id),
   }
@@ -120,7 +125,7 @@ export function desk(db, env, ml, request = fetch) {
     const id = digest(tenant + '|' + e.awb)
       .toString('hex')
       .slice(0, 24)
-    if (store.suppressed(id) || e.opted_out) return
+    if (store.suppressed(id) || store.retired(id, e.ndr_id) || e.opted_out) return
     const old = cases.get(id)
     if (
       old &&
@@ -241,10 +246,11 @@ export function desk(db, env, ml, request = fetch) {
             !s.delivered &&
             !s.stopped &&
             !active.has(id) &&
-            (s.checkedStatus === undefined || s.checkedStatus !== e.status || s.inflight)
+            (s.checkedStatus !== (e.status || 'closed') || s.inflight || (s.booking && time() - (s.checkedAt || 0) >= 900000))
           ) {
             await inspect(s, await ioFor(s))
             s.checkedStatus = e.status || 'closed'
+            s.checkedAt = time()
           }
         }
       synced = time()
@@ -267,7 +273,7 @@ export function desk(db, env, ml, request = fetch) {
       for (const s of queue) {
         if (active.has(s.id)) continue
         if (s.expires <= time() && !s.stopPending) {
-          store.remove(s.id)
+          store.remove(s)
           cases.delete(s.id)
           continue
         }
@@ -382,7 +388,8 @@ export function desk(db, env, ml, request = fetch) {
     const { id, text, version } = body
     if (!/^[\da-f-]{36}$/.test(id) || typeof text !== 'string' || !text.trim() || text.length > 1000)
       denied()
-    if (s.turnIds.includes(id) || s.stopped) return
+    if (s.stopped || (s.turnIds.includes(id) && !stop(text))) return
+    if (s.messages.length > 500 && !stop(text)) denied()
     const stopping = stop(text)
     if (stopping) {
       s.epoch++
@@ -466,7 +473,7 @@ export function desk(db, env, ml, request = fetch) {
     if (!s || s.demo) denied()
     if (b.action === 'verify' && b.verified === true) {
       if (real) await inspect(s, await ioFor(s))
-      if (s.phase === 'closed') denied()
+      if (s.phase === 'closed' || s.stopped) denied()
       trace(s, 'Identity checked by operator')
       save(s)
       return { token: issue(s, true) }

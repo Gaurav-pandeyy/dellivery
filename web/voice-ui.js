@@ -28,6 +28,7 @@ export function callUI({ current, post, show, notify }) {
     context = null
     pending?.abort()
     pending = null
+    if (playing?.recordId) playback(playing.recordId, 'interrupted')
     playing = null
     synth?.cancel()
     waiting = null
@@ -36,7 +37,7 @@ export function callUI({ current, post, show, notify }) {
   function interrupt() {
     generation++
     cleanup()
-    if (active) status('Paused · Type or tap Speak')
+    if (active) status(consent ? 'Paused · Type or tap Speak' : 'Paused · Type a reply')
   }
   function hangup(sync = true) {
     interrupt()
@@ -78,6 +79,7 @@ export function callUI({ current, post, show, notify }) {
       }
       waiting = null
       const u = (playing = new SpeechSynthesisUtterance(text))
+      u.recordId = id
       u.voice = voice
       u.lang = locale
       status('Speaking · Interrupt to type')
@@ -208,7 +210,7 @@ export function callUI({ current, post, show, notify }) {
     $('voice').hidden = false
     $('incoming').hidden = true
     $('disclosure').textContent = current().audio
-      ? 'One utterance of up to 12 seconds goes to Cloudflare Whisper as unmasked audio. No audio is saved here. The private transcript is retained for the session.' +
+      ? 'One utterance of up to 12 seconds goes to Cloudflare Whisper as unmasked audio. No audio is saved here. Demo text clears on exit. Private transcripts follow the desk retention setting.' +
         (current().ml ? ' Zoho QuickML receives only filtered scheduling words.' : '')
       : 'Microphone uploads are off. Type a reply and use local playback where available.'
     ui(false)

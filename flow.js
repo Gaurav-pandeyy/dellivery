@@ -1,6 +1,4 @@
 import {
-  actions,
-  langs,
   normal,
   stop,
   yes,
@@ -136,7 +134,11 @@ export async function apply(s, p, io) {
     s.inflight = p
     await io.save?.()
     if (!isStop && io.active && !io.active()) return ''
-    const actual = await io.write(p, (x) => matches(p, x))
+    const allowed = () => isStop || (
+      (!io.active || io.active()) && p.until > Date.now() &&
+      (p.tool !== 'reattempt' || offered(Date.now(), p.body))
+    )
+    const actual = await io.write(p, (x) => matches(p, x), allowed)
     if (!matches(p, actual)) throw Error('Unverified change')
   }
   delete s.inflight
@@ -199,6 +201,7 @@ export async function turn(s, text, io, opts = {}) {
   if (commercial(t)) return clarify('commercial')
   if (/\b(?:support|human|agent|operator|helpdesk)\b|सहायता|इंसान|உதவி|மனிதர்/u.test(t)) {
     clear(s)
+    if (s.demo) return clarify('help')
     s.phase = 'review'
     trace(s, 'Support requested')
     return say(s, 'review')
@@ -207,7 +210,7 @@ export async function turn(s, text, io, opts = {}) {
   if (s.inflight) {
     // A failed response does not authorize a new action. A matching confirmation
     // may retry the same idempotency key. Other input can only reconcile.
-    if (!yes(t) && !matches(s.inflight, await io.read())) {
+    if ((!yes(t) || /[?？]/.test(text)) && !matches(s.inflight, await io.read())) {
       clear(s)
       s.phase = 'review'
       return say(s, 'verify')

@@ -69,7 +69,7 @@ export function quickML(env = process.env, request = fetch, now = Date.now, budg
   }
   async function answer(query, signal) {
     await tick()
-    for (let i = 0; i < 1; i++) {
+    {
       if (!token || now() >= expires) throw Error('OAuth unavailable')
       const settle = budget.reserve('ml')
       if (!settle || signal.aborted) return null
@@ -87,13 +87,13 @@ export function quickML(env = process.env, request = fetch, now = Date.now, budg
         },
         body: JSON.stringify({ query, conversationId: '-1' }),
       })
-      if (r.status === 401 && i === 0) {
+      if (r.status === 401) {
         if (token === used && !failures && now() - refreshedAt > 60000) {
           token = null
           expires = due = 0
         } else if (token === used) throw Error('Access denied')
         await tick()
-        continue
+        return null
       }
       if (!r.ok) throw Error('QuickML unavailable')
       const j = await r.json()

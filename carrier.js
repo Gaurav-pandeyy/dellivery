@@ -4,7 +4,7 @@ export const hash = async (x) =>
   Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(x))), (n) =>
     n.toString(16).padStart(2, '0'),
   ).join('')
-export async function carrier(s, db, request = fetch) {
+export async function carrier(s, db, request = fetch, wait = sleep) {
   const sql = (q, ...args) => db.prepare(q).bind(...args)
   const fail = (status) => {
     throw Object.assign(Error('Carrier unavailable'), { status })
@@ -12,7 +12,7 @@ export async function carrier(s, db, request = fetch) {
   await sql('CREATE TABLE IF NOT EXISTS eval_limits(k TEXT PRIMARY KEY, next_ms INTEGER)').run()
   const tenant = await hash(s.token)
   const path = 'shipments/' + encodeURIComponent(s.awb)
-  async function call(route, body, applied) {
+  async function call(route, body, applied, allowed = () => true) {
     const headers = { Authorization: 'Bearer ' + s.token }
     if (body) {
       headers['Content-Type'] = 'application/json'
@@ -37,8 +37,9 @@ export async function carrier(s, db, request = fetch) {
           tenant,
           tenant,
         ).first()
-        await sleep(Math.max(50, retry.due - Date.now()))
+        await wait(Math.max(50, retry.due - Date.now()))
       }
+      if (!allowed()) fail(409)
       let r
       try {
         r = await request('https://d2fx6o52qv8n2b.cloudfront.net/v1/' + route, {
@@ -53,7 +54,7 @@ export async function carrier(s, db, request = fetch) {
       if (applied && (!r || r.status >= 500 || r.ok)) {
         const actual = await read()
         if (applied(actual)) return actual
-        if (actual.opted_out || actual.status !== 'NDR') fail(409)
+        if (!route.endsWith('/opt-out') && (actual.opted_out || actual.status !== 'NDR' || actual.next_attempt)) fail(409)
       }
       if (r && !r.ok && r.status !== 429 && r.status < 500)
         fail([401, 403, 404].includes(r.status) ? r.status : 422)
@@ -63,7 +64,7 @@ export async function carrier(s, db, request = fetch) {
           Date.now() + (Number(r.headers.get('Retry-After')) || 60) * 1000,
           tenant,
         ).run()
-      if (i < 3) await sleep(350 * 2 ** i + Math.random() * 120)
+      if (i < 3) await wait(350 * 2 ** i + Math.random() * 120)
     }
     fail(503)
   }
@@ -77,8 +78,8 @@ export async function carrier(s, db, request = fetch) {
     const result = await call('pincodes/' + code)
     return result.valid === true && result.serviceable === true && String(result.pincode) === code
   }
-  async function write(p, applied) {
-    const receipt = await call(path + '/' + p.tool, p.body, applied)
+  async function write(p, applied, allowed) {
+    const receipt = await call(path + '/' + p.tool, p.body, applied, allowed)
     if (receipt?.awb === s.awb && applied(receipt)) return receipt
     return read()
   }

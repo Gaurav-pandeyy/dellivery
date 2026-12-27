@@ -401,6 +401,13 @@ label {
   padding: 12px 18px;
   background: #fff5eb;
 }
+#voice {
+  max-height: 32%;
+  overflow: auto;
+}
+#messages {
+  min-height: 96px;
+}
 #voice p {
   font-size: 0.87rem;
   margin: 7px 0;
@@ -412,17 +419,36 @@ label {
   padding: 14px 18px;
 }
 #choices {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(29%, 1fr));
   gap: 7px;
-  overflow-x: auto;
+  max-height: clamp(140px, 30dvh, 220px);
+  overflow-y: auto;
+  scroll-snap-type: y proximity;
+}
+#choices:not(:empty) {
+  margin-bottom: 12px;
+}
+#voice:not([hidden]) + .compose #choices {
+  max-height: clamp(72px, 15dvh, 150px);
 }
 #choices button {
-  white-space: nowrap;
-  border-radius: 20px;
+  min-height: 44px;
+  overflow-wrap: anywhere;
+  border-radius: 10px;
   color: #126347;
   border-color: #aacdbc;
-  padding: 7px 12px;
-  margin-bottom: 12px;
+  padding: 6px 4px;
+  scroll-snap-align: start;
+}
+#choices button:focus-visible {
+  outline-offset: -3px;
+}
+#choices .period::before {
+  content: ' · ';
+}
+#room:has(#addressForm:not([hidden])) :is(#choices, #send, #help, #address) {
+  display: none;
 }
 #send {
   margin-bottom: 4px;
@@ -523,8 +549,15 @@ label {
   #intro {
     margin: 7vh 12px;
   }
-  #voice {
-    max-height: 36%;
-    overflow: auto;
+}
+@media (max-width: 560px) {
+  #choices button {
+    font-size: 0.85rem;
+  }
+  #choices .period {
+    display: block;
+  }
+  #choices .period::before {
+    content: none;
   }
 }

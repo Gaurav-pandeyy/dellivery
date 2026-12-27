@@ -1,5 +1,6 @@
 import { callUI } from './voice-ui.js'
 const $ = (id) => document.getElementById(id)
+if (location.pathname !== '/') $('reviewLink').hidden = true
 const el = (tag, text, cls) => {
   const n = document.createElement(tag)
   n.textContent = text || ''
@@ -27,7 +28,8 @@ function notify(e) {
   noticeTimer = setTimeout(() => ($('notice').textContent = ''), 6000)
 }
 async function api(path, body, headers = {}, signal) {
-  const r = await fetch('/api/' + path, {
+  const prefix = location.pathname.startsWith('/review') ? '/review/api/' : '/api/'
+  const r = await fetch(prefix + path, {
     method: body ? 'POST' : 'GET',
     headers: {
       ...(body && {
@@ -62,7 +64,8 @@ function bubbles(node, messages, ops) {
 }
 function operations() {
   $('desk').hidden = false
-  $('title').textContent = 'Operations'
+  const reviewMode = location.pathname.startsWith('/review')
+  $('title').textContent = reviewMode ? 'Ops demo' : 'Operations'
   $('nav').textContent = 'Practice chat'
   $('nav').href = '/'
   let data,
@@ -158,7 +161,7 @@ function operations() {
     if (ticket !== seq) return
     data = d
     $('mode').textContent =
-      (d.real ? 'TMS SANDBOX' : 'LOCAL SIMULATION') +
+      (reviewMode ? 'REVIEW DEMO · FICTIONAL RECORDS' : d.real ? 'TMS SANDBOX' : 'LOCAL SIMULATION') +
       '  /  ' +
       d.metrics.total.toLocaleString('en-IN') +
       ' REPORTS'
@@ -193,7 +196,7 @@ function operations() {
       if (id !== selected) return
       if (r.token) {
         $('identity').hidden = true
-        $('customerLink').href = '/chat#' + r.token
+        $('customerLink').href = (location.pathname.startsWith('/review') ? '/review/chat#' : '/chat#') + r.token
         $('customerLink').hidden = false
       }
       await refresh()
@@ -243,12 +246,16 @@ function customer() {
     finishing = false
   history.replaceState(null, '', location.pathname)
   $('customer').hidden = false
-  if (location.pathname === '/chat') $('nav').hidden = true
+  if (location.pathname === '/chat' || location.pathname === '/review/chat') $('nav').hidden = true
   const post = (path, b, h, signal) =>
     api('customer' + (path ? '/' + path : ''), b, { 'x-session': token, ...h }, signal)
   const voice = callUI({ current: () => state, post, show, notify })
-  function chip(label, value) {
+  function chip(label, value, period) {
     const b = el('button', label, 'outline')
+    if (period) {
+      b.append(el('span', period, 'period'))
+      b.setAttribute('aria-label', label + ' · ' + period)
+    }
     b.onclick = () => send(value || label)
     $('choices').append(b)
   }
@@ -258,6 +265,7 @@ function customer() {
       state?.version !== s.version ||
       state?.messages.length !== s.messages.length ||
       state?.phase !== s.phase
+    const windowsChanged = JSON.stringify(state?.windows) !== JSON.stringify(s.windows)
     state = s
     $('intro').hidden = true
     $('room').hidden = false
@@ -276,7 +284,7 @@ function customer() {
     $('help').hidden = ended || s.phase !== 'open' || s.demo
     $('address').hidden = s.demo || s.phase !== 'open'
     if (s.phase !== 'open') $('addressForm').hidden = true
-    if (!update) return
+    if (!update && !windowsChanged) return
     $('choices').replaceChildren()
     if (s.phase !== 'open') return
     const l = Object.keys(lang).indexOf(s.lang)
@@ -295,7 +303,7 @@ function customer() {
           month: 'short',
           timeZone: 'UTC',
         })
-        chip(day + ' · ' + name, w.date + ' ' + name)
+        chip(day, w.date + ' ' + name, name)
       }
   }
   async function sync() {
@@ -364,7 +372,7 @@ function customer() {
     finishing = true
     clearInterval(clock)
     voice.hangup(false)
-    fetch('/api/customer/end', {
+    fetch(location.pathname.startsWith('/review') ? '/review/api/customer/end' : '/api/customer/end', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-session': token },
       body: '{}',
@@ -376,14 +384,14 @@ function customer() {
   }
   $('exit').onclick = () => {
     exit()
-    location.replace('/')
+    location.replace(location.pathname.startsWith('/review') ? '/review' : '/')
   }
   window.addEventListener('pagehide', exit)
   if (token) enter()
-  else if (location.pathname === '/chat') {
+  else if (location.pathname === '/chat' || location.pathname === '/review/chat') {
     $('intro').hidden = true
     notify('A valid customer link is required.')
   }
 }
-if (location.pathname === '/ops') operations()
+if (location.pathname === '/ops' || location.pathname === '/review' || location.pathname === '/review/') operations()
 else customer()

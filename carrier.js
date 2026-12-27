@@ -1,5 +1,11 @@
 // One sliding-window reservation table for polling, evaluation, customer and operator calls.
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+// Retry-After can be a delay in seconds (including zero) or an HTTP date.
+function retryAt(value, now) {
+  const raw = value?.trim() || ''
+  const at = /^\d+$/.test(raw) ? now + Number(raw) * 1000 : Date.parse(raw)
+  return Number.isSafeInteger(at) && at >= now ? at : now + 60000
+}
 export const hash = async (x) =>
   Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(x))), (n) =>
     n.toString(16).padStart(2, '0'),
@@ -61,7 +67,7 @@ export async function carrier(s, db, request = fetch, wait = sleep) {
       if (r?.status === 429)
         await sql(
           'INSERT INTO eval_limits(next_ms,k) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET next_ms=max(next_ms,excluded.next_ms)',
-          Date.now() + (Number(r.headers.get('Retry-After')) || 60) * 1000,
+          retryAt(r.headers.get('Retry-After'), Date.now()),
           tenant,
         ).run()
       if (i < 3) await wait(350 * 2 ** i + Math.random() * 120)

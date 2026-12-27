@@ -1,7 +1,7 @@
 import http from 'node:http'
 import { DatabaseSync } from 'node:sqlite'
 import { readFileSync } from 'node:fs'
-import { timingSafeEqual } from 'node:crypto'
+import { timingSafeEqual, randomBytes } from 'node:crypto'
 import { pathToFileURL } from 'node:url'
 import { adapter } from './eval-local.js'
 import { evalHooks } from './eval-hooks.js'
@@ -31,6 +31,9 @@ const assets = {
   '/': 'index.html',
   '/chat': 'index.html',
   '/ops': 'index.html',
+  '/review': 'index.html',
+  '/review/': 'index.html',
+  '/review/chat': 'index.html',
   '/app.js': 'app.js',
   '/voice-ui.js': 'voice-ui.js',
   '/style.css': 'style.css',
@@ -55,21 +58,58 @@ export function create(env = process.env, request = fetch) {
   db.exec('PRAGMA busy_timeout=5000; PRAGMA journal_mode=WAL; PRAGMA secure_delete=ON;')
   const budget = limits(db, env)
   const ml = quickML(env, request, Date.now, budget)
-  const inbox = desk(db, env, ml, request)
+  const privateInbox = desk(db, env, ml, request)
   const evalEnv = { DB: adapter(db), ENABLE_EVAL: env.ENABLE_EVAL, EVAL_SECRET: env.EVAL_SECRET }
   const allowed = audioReady(env, budget)
   const timers = [],
     recordings = new Set()
+  // Reviewer state is deliberately separate from the configured production desk.
+  // Each opaque cookie owns a small, short-lived in-memory synthetic desk.
+  const reviewDesks = new Map()
+  const reviewIdleMs = 30 * 60 * 1000
+  function closeReview(key, item) {
+    clearInterval(item.timer)
+    item.db.close()
+    reviewDesks.delete(key)
+  }
+  function pruneReview() {
+    const cutoff = Date.now() - reviewIdleMs
+    for (const [key, item] of reviewDesks) if (item.seen < cutoff) closeReview(key, item)
+  }
+  function reviewDesk(req, res) {
+    const cookies = Object.fromEntries((req.headers.cookie || '').split(';').map((part) => {
+      const i = part.indexOf('=')
+      return i < 0 ? ['', ''] : [part.slice(0, i).trim(), part.slice(i + 1).trim()]
+    }))
+    let key = cookies.dellivery_review
+    if (!/^[a-f0-9]{64}$/.test(key || '') || !reviewDesks.has(key)) {
+      pruneReview()
+      if (reviewDesks.size >= 64) throw Object.assign(Error('Reviewer capacity reached'), { status: 503 })
+      key = randomBytes(32).toString('hex')
+      const db = new DatabaseSync(':memory:')
+      db.exec('PRAGMA secure_delete=ON;')
+      const safeEnv = { RETENTION_HOURS: '1' }
+      const inbox = desk(db, safeEnv, null, fetch)
+      const item = { db, inbox, seen: Date.now() }
+      item.timer = setInterval(() => void inbox.tick().catch(() => {}), 15000).unref()
+      reviewDesks.set(key, item)
+    }
+    const item = reviewDesks.get(key)
+    item.seen = Date.now()
+    res.setHeader('Set-Cookie', `dellivery_review=${key}; Path=/review; HttpOnly; SameSite=Strict; Max-Age=1800${env.NODE_ENV === 'production' || req.socket.encrypted || req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : ''}`)
+    return item.inbox
+  }
   const schedule = (fn, ms) => timers.push(setInterval(() => void fn().catch(() => {}), ms).unref())
-  schedule(inbox.tick, 15000)
-  schedule(inbox.poll, 300000)
+  schedule(privateInbox.tick, 15000)
+  schedule(privateInbox.poll, 300000)
   schedule(async () => {
     db.exec(
       'CREATE TABLE IF NOT EXISTS eval_chat(id TEXT PRIMARY KEY, payload TEXT, expires INTEGER, lease TEXT, until_ms INTEGER)',
     )
     db.prepare('DELETE FROM eval_chat WHERE expires<=?').run(Date.now())
   }, 60000)
-  void inbox.poll().then(inbox.tick)
+  schedule(async () => pruneReview(), 60000)
+  void privateInbox.poll().then(privateInbox.tick)
   const server = http.createServer(async (req, res) => {
     const json = (o, status = 200) => {
       if (!res.writableEnded)
@@ -86,11 +126,15 @@ export function create(env = process.env, request = fetch) {
       "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
     )
     try {
-      const path = new URL(req.url, 'http://localhost').pathname
+      let path = new URL(req.url, 'http://localhost').pathname
+      const reviewing = path === '/review' || path === '/review/' || path === '/review/chat' || path.startsWith('/review/api/')
+      const inbox = reviewing ? reviewDesk(req, res) : privateInbox
+      if (path.startsWith('/review/api/')) path = path.slice('/review'.length)
       const get = req.method === 'GET'
       const ops = path === '/ops' || path.startsWith('/api/ops')
       if (
         ops &&
+        !reviewing &&
         !local &&
         !equal(
           req.headers.authorization,
@@ -106,16 +150,18 @@ export function create(env = process.env, request = fetch) {
           .writeHead(200, { 'Content-Type': types[name.split('.').at(-1)] + '; charset=utf-8' })
           .end(readFileSync(new URL('web/' + name, import.meta.url)))
       }
+      if (reviewing && path.startsWith('/api/') && !/^\/api\/(ops(?:\/|$)|customer(?:\/|$))/.test(path)) reject(404)
+      if (reviewing && path === '/api/customer/audio') reject(404)
       if (get && path === '/api/health') return json({ ok: true })
       if (!get && req.method !== 'POST') reject(405)
       if (!get && req.headers['sec-fetch-site'] === 'cross-site') reject(403)
-      const audio = path === '/api/customer/audio'
+      const audio = !reviewing && path === '/api/customer/audio'
       if (
         !get &&
         !req.headers['content-type']?.startsWith(audio ? 'application/octet-stream' : 'application/json')
       )
         reject(415)
-      if (path.startsWith('/api/eval/')) {
+      if (!reviewing && path.startsWith('/api/eval/')) {
         if (env.ENABLE_EVAL !== '1') reject(404)
         const r = await evalHooks(
           new Request('http://localhost' + path, {
@@ -126,14 +172,14 @@ export function create(env = process.env, request = fetch) {
         )
         return json(await r.json(), r.status)
       }
-      if (path === '/api/wake' && !get) {
+      if (!reviewing && path === '/api/wake' && !get) {
         if (!env.WAKE_SECRET || !equal(req.headers.authorization, 'Bearer ' + env.WAKE_SECRET))
           reject(403)
         void inbox.poll()
         return json({ accepted: true }, 202)
       }
       const b = get || audio ? {} : JSON.parse((await read(req, 8192)).toString())
-      if (!get && path === '/api/demo') return json({ token: inbox.demo(b.lang) })
+      if (!reviewing && !get && path === '/api/demo') return json({ token: inbox.demo(b.lang) })
       if (ops) {
         if (get && path === '/api/ops') return json(inbox.index())
         const id = path.match(/^\/api\/ops\/([a-f0-9]{24})$/)?.[1]
@@ -145,7 +191,7 @@ export function create(env = process.env, request = fetch) {
       const token = req.headers['x-session']
       if (!token) reject(401)
       const s = inbox.session(token)
-      const show = () => json({ ...inbox.view(s), audio: allowed, ml: Boolean(ml) })
+      const show = () => json({ ...inbox.view(s), audio: reviewing ? false : allowed, ml: reviewing ? false : Boolean(ml) })
       if (path === '/api/customer' && get) return show()
       if (get) reject(404)
       if (path === '/api/customer/end') {
@@ -221,6 +267,7 @@ export function create(env = process.env, request = fetch) {
   server.on('close', () => {
     timers.forEach(clearInterval)
     ml?.stop()
+    for (const [key, item] of reviewDesks) closeReview(key, item)
     db.close()
   })
   return server

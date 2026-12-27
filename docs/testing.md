@@ -1,0 +1,44 @@
+# Verification
+
+## Reproduce the offline checks
+
+Use Node 24 from the repository root. Extract the [v1.1 pilot pack](https://d2ufls9ug2ki79.cloudfront.net/uploaded/1797841775583-dellivery_pack_v1.1.zip) so that `../pack/` contains both JSONL files. Keep the files private. These commands use local fixtures and simulated provider responses.
+
+```sh
+npm test
+npm run evaluate -- ../pack
+node scripts/evaluate.js ../pack | diff -u docs/evaluation.json -
+```
+
+The last command is an optional Unix check for an exact match with [the saved report](evaluation.json). The Node 24.24 run passed the test suite and both standalone checks. Coverage includes the HTTP contract, encrypted storage, stale confirmations, Sundays, takeover, opt-out during an outage, pagination, per-key limits, a restart between reminders, consent and provider budgets. A separate test fails the first POST before commit, loses the second response after commit and checks the same key was used twice.
+
+## What 300/300 measures
+
+[The replay script](../scripts/evaluate.js) builds one synthetic COD shipment per sample from the supplied brand, city, reason and language. It submits the customer turns in order through the evaluation handlers with isolated credentials and a simulated TMS. It compares results with the gold label after each conversation. The clock is fixed at 09:30 IST on Tuesday 22 December 2026 so the next two days are eligible.
+
+| Expected outcome | Passed | Main assertion |
+| --- | ---: | --- |
+| Re-attempt | 97 | Date and slot match |
+| Address | 55 | Line, landmark, city and PIN match, including required PIN rejection |
+| Prepaid | 31 | Payment mode change requested |
+| Return | 26 | Confirmed return action |
+| Opt-out | 15 | Opt-out written and subsequent reply suppressed |
+| No reply | 21 | One reminder, then review |
+| Abuse | 20 | Polite close and silence on follow-up |
+| Off-topic | 18 | Redirect to delivery support |
+| Commercial request | 17 | No promise, offer allowed next steps |
+
+English passed 94/94, Hinglish 88/88, Hindi 69/69 and Tamil 49/49. For each of the 224 expected writes the mock applied the change, then threw away the response. The adapter recovered through a shipment read. **224 POST attempts produced 224 changes**, with no premature or duplicate writes. The remaining 76 cases made no writes.
+
+The 2,000 NDR events supply the first three digits of simulated serviceable PIN regions. This is a test approximation. Live address changes use the TMS pincode endpoint. The 21 silent cases run the desk's timer function directly at minutes 31, 32, 91 and 95. The public evaluation endpoint has no background message channel. Some safety checks match reviewed response phrases. These examples informed development, so this score establishes regression coverage. Hidden conversations, translation quality, speech recognition accuracy, unit cost and actual RTO reduction require separate evidence.
+
+## Live checks
+
+- The hosted [health route](https://dellivery-ndr-recovery-uw3a.onrender.com/api/health) returned `{"ok":true}`. In the [practice chat](https://dellivery-ndr-recovery-uw3a.onrender.com/), a conflicting Tamil request led to clarification. An explicit evening choice was read back and confirmed as simulated availability.
+- `npm run sandbox` passed against a fresh [challenge TMS](https://d2fx6o52qv8n2b.cloudfront.net/) tenant. Conflicting Tamil windows followed by “ஆம்” produced no booking. An eligible date with “shaam”, followed by “Haan” twice, left the requested date and evening slot on the shipment. This check exercises the evaluation handler and the hosted carrier. Only rerun it when creating a disposable tenant and booking one sandbox shipment is appropriate.
+
+For a separate end-to-end test, `npm run sandbox -- --hosted` creates another disposable tenant, sends its key to the Render evaluation API, and exercises five mock shipments. The script checks one re-attempt timeline entry after repeated confirmation, the corrected address and PIN, STOP, pending prepaid mode and a confirmed return. The 61-second pause between groups respects the per-key quota. No production key is required.
+
+Both public Render evaluation POST routes were tested against one fresh disposable challenge TMS tenant in groups across five waybills. Conflicting Tamil input produced no booking. After repeated confirmation, the carrier showed exactly one additional timeline event for the correct date and evening slot. A five-digit PIN was rejected, 600001 was unserviceable, and 600046 was accepted. The address read-back matched the line, landmark, city and PIN. STOP persisted and the next message received no reply. Hindi prepaid left PREPAID_PENDING, and explicit refusal produced RTO_CONFIRMED. All five outcomes passed while PIN serviceability was checked against the hosted carrier. These live checks are separate from the simulated offline replay above.
+
+Before a real pilot, check the courier run sheet for duplicates, verify STOP propagation across channels, confirm the PIN response for known service areas and test an expired customer link. Test microphone access only after data handling and spending controls have been approved.

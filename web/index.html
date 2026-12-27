@@ -131,8 +131,16 @@
             ><button class="quiet" id="interrupt">Interrupt</button><button id="hangup">Hang up</button>
           </div>
           <p id="disclosure"></p>
+          <label class="voice-language" for="voiceLanguage">Voice language
+            <select id="voiceLanguage">
+              <option value="en">English</option>
+              <option value="hi">हिन्दी</option>
+              <option value="hinglish">Hinglish</option>
+              <option value="ta">தமிழ்</option>
+            </select>
+          </label>
           <div class="row wrap">
-            <button id="consent">I agree · Enable microphone</button
+            <button id="consent" hidden>I agree · Enable microphone</button
             ><button id="mic" hidden>Speak</button><button id="finish" hidden>Finish</button>
           </div>
         </div>

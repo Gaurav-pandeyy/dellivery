@@ -1,6 +1,6 @@
 # Seven-minute walkthrough
 
-Open the [public operations demo](https://dellivery-ndr-recovery-uw3a.onrender.com/review) without signing in. A fresh browser session gets 15 synthetic shipments. Keep both tabs in the same browser profile. To start over, open a fresh private browsing session. For an offline walkthrough, run `npm start` with the defaults and open the [local inbox](http://127.0.0.1:3000/ops). For each case, select the shipment, choose **Open customer chat**, then **Launch secure chat in a new tab**. Keep the desk open alongside it.
+Open the [public operations demo](https://dellivery-ndr-recovery-uw3a.onrender.com/review) without signing in. A fresh browser session gets 15 synthetic shipments. Keep both tabs in the same browser profile. To start over, open a fresh private browsing session. For an offline walkthrough, run `npm ci --ignore-scripts` then `npm start` with the defaults and open the [local inbox](http://127.0.0.1:3000/ops). For each case, select the shipment, choose **Open customer chat**, then **Launch secure chat in a new tab**. Keep the desk open alongside it.
 
 | Time | Demonstration | What to check |
 | --- | --- | --- |
@@ -13,6 +13,10 @@ Open the [public operations demo](https://dellivery-ndr-recovery-uw3a.onrender.c
 | 6–7 min | Show [test evidence](testing.md) and explain a lost write response. | Read back the shipment before retry. A matching receipt ends the operation. Escalate uncertainty before creating a competing instruction. |
 
 For an optional silence demo, use the local `/ops` inbox on a separate run with `REMINDER_MINUTES=0.5` and `HANDOFF_MINUTES=1` in `.env`. Open an untouched case immediately. One reminder and an in-browser call offer appear on the first timer check after 30 seconds. The next threshold moves the conversation to review after a minute. Reset these values afterwards. Default thresholds are 30 and 90 minutes. Customer links last 15 minutes, so a later visit needs a new verified link. Public practice sessions skip reminders and stay separate from the desk.
+
+## Voice playback
+
+Open the browser call and choose a language using the in-call selector. Try Replay and Interrupt, then tap or type a reply. The free demo provides voice output without microphone capture. Hinglish remains Roman on screen while speech uses curated Hindi phonetics. Private addresses are never spoken.
 
 ## If Ritu reports a wrong reschedule
 

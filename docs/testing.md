@@ -5,6 +5,7 @@
 Use Node 24 from the repository root. Extract the [v1.1 pilot pack](https://d2ufls9ug2ki79.cloudfront.net/uploaded/1797841775583-dellivery_pack_v1.1.zip) so that `../pack/` contains both JSONL files. Keep the files private. These commands use local fixtures and simulated provider responses.
 
 ```sh
+npm ci --ignore-scripts
 npm test
 npm run evaluate -- ../pack
 node scripts/evaluate.js ../pack | diff -u docs/evaluation.json -
@@ -42,3 +43,7 @@ For a separate end-to-end test, `npm run sandbox -- --hosted` creates another di
 Both public Render evaluation POST routes were tested against one fresh disposable challenge TMS tenant in groups across five waybills. Conflicting Tamil input produced no booking. After repeated confirmation, the carrier showed exactly one additional timeline event for the correct date and evening slot. A five-digit PIN was rejected, 600001 was unserviceable, and 600046 was accepted. The address read-back matched the line, landmark, city and PIN. STOP persisted and the next message received no reply. Hindi prepaid left PREPAID_PENDING, and explicit refusal produced RTO_CONFIRMED. All five outcomes passed while PIN serviceability was checked against the hosted carrier. These live checks are separate from the simulated offline replay above.
 
 Before a real pilot, check the courier run sheet for duplicates, verify STOP propagation across channels, confirm the PIN response for known service areas and test an expired customer link. Test microphone access only after data handling and spending controls have been approved.
+
+## Voice checks
+
+Run `npm run voice:check` for isolated local checks. Run `npm run voice:check -- --hosted` against the public synthetic demo without TMS access. The checks verify WAV payloads and language switching. Mock transcription HTTP tests exercise the ASR integration with simulated responses. They do not measure actual speech recognition accuracy. WAV checks exercise actual synthetic speech output.

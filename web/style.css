@@ -561,3 +561,39 @@ label {
     content: none;
   }
 }
+.voice-language {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 6px 0;
+}
+.voice-language select {
+  width: auto;
+  padding: 6px 10px;
+}
+#voice .row {
+  gap: 7px;
+}
+@media (max-width: 560px) {
+  .chat {
+    min-height: 0;
+  }
+  #voice {
+    flex-shrink: 0;
+    max-height: 42%;
+    padding: 8px 12px;
+  }
+  #voice button {
+    min-height: 36px;
+  }
+  #voice p {
+    margin: 4px 0;
+  }
+  .compose {
+    flex-shrink: 0;
+    padding: 8px 12px;
+  }
+  #voice:not([hidden]) + .compose #choices {
+    max-height: 72px;
+  }
+}

@@ -10,6 +10,10 @@
     "start": "node --env-file-if-exists=.env server.js",
     "test": "node --test test/*.test.js && node test/eval-local.mjs && node test/eval-confirmation.mjs",
     "evaluate": "node scripts/evaluate.js",
-    "sandbox": "node --env-file-if-exists=.env scripts/sandbox.js"
+    "sandbox": "node --env-file-if-exists=.env scripts/sandbox.js",
+    "voice:check": "node scripts/voice-smoke.js"
+  },
+  "dependencies": {
+    "espeak-ng": "1.0.2"
   }
 }

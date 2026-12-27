@@ -8,6 +8,7 @@ import { evalHooks } from './eval-hooks.js'
 import { desk } from './desk.js'
 import { limits, audioReady, transcribe } from './voice.js'
 import { quickML } from './zoho.js'
+import { currentSpeech, synthesize } from './speech.js'
 
 function equal(a, b) {
   const x = Buffer.from(a || ''),
@@ -123,7 +124,7 @@ export function create(env = process.env, request = fetch) {
     res.setHeader('Permissions-Policy', 'microphone=(self), camera=(), geolocation=()')
     res.setHeader(
       'Content-Security-Policy',
-      "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+      "default-src 'self'; media-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
     )
     try {
       let path = new URL(req.url, 'http://localhost').pathname
@@ -191,9 +192,20 @@ export function create(env = process.env, request = fetch) {
       const token = req.headers['x-session']
       if (!token) reject(401)
       const s = inbox.session(token)
-      const show = () => json({ ...inbox.view(s), audio: reviewing ? false : allowed, ml: reviewing ? false : Boolean(ml) })
+      const show = () => json({ ...inbox.view(s), speechText: currentSpeech(s), audio: reviewing ? false : allowed, ml: reviewing ? false : Boolean(ml) })
       if (path === '/api/customer' && get) return show()
       if (get) reject(404)
+      if (path === '/api/customer/speech') {
+        if (!b || typeof b !== 'object' || Array.isArray(b) ||
+            Object.keys(b).length !== 1 || !Number.isSafeInteger(b.version)) reject(400)
+        const text = currentSpeech(s)
+        if (b.version !== s.version || !text) reject(409)
+        const wav = await synthesize(s.lang, text)
+        // A hangup, release, takeover or new turn may have happened while rendering.
+        if (res.destroyed || inbox.session(token) !== s || b.version !== s.version ||
+            currentSpeech(s) !== text) reject(409)
+        return res.writeHead(200, { 'Content-Type': 'audio/wav', 'Content-Length': wav.length }).end(wav)
+      }
       if (path === '/api/customer/end') {
         inbox.release(token)
         return json({ ok: true })

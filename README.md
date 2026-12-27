@@ -15,9 +15,10 @@ A failed cash-on-delivery attempt opens a conversation in English, Hindi, Hingli
 
 ## Run the pilot
 
-Use Node 24 or Node 22.14+. No dependencies need installing. Node provides HTTP, Web Crypto and SQLite. An experimental SQLite warning is expected on some versions.
+Use Node 24 or Node 22.14+. Install the locked dependencies first. Node provides HTTP, Web Crypto and SQLite. An experimental SQLite warning is expected on some versions.
 
 ```sh
+npm ci --ignore-scripts
 npm test
 npm start
 ```
@@ -27,7 +28,7 @@ Open the [operations demo](http://127.0.0.1:3000/review), [practice chat](http:/
 1. Filter the desk for Unreachable. Choose **Open customer chat** and then **Launch secure chat in a new tab**. Leave both tabs open.
 2. Request a valid window. Try “Kal shaam delivery kar do” if tomorrow is not Sunday. Check the date, period and reference to the current address before replying “Haan”. Inspect the timeline. Use **Simulate delivery** to count a rescue in local mode.
 3. In an address case, submit the house number, street, landmark, city and PIN through the form. Review and confirm. Take over, send a reviewed response, then resume automation.
-4. The browser call supports typing and local speech playback without a microphone. Capture needs provider approval, a free allocation, HTTPS or loopback, and explicit consent. There is no external telephone dialing or real WhatsApp delivery.
+4. The browser call plays approved speech with typed or tapped customer replies. Use the in-call language selector, Replay or Interrupt. Microphone capture remains disabled unless provider approval, a free allocation, HTTPS or loopback, and explicit consent are in place. There is no external telephone dialing or real WhatsApp delivery.
 
 ## Reproduce the evaluation
 
@@ -65,3 +66,7 @@ The adapter targets the [challenge TMS](https://d2fx6o52qv8n2b.cloudfront.net/).
 For ongoing polling, provision a dedicated mock tenant via POST /v1/sandbox/tenants with a JSON name. Put its api_key in PILOT_TOKEN in the hosting secret manager. The service polls open and closed reports at startup and every five minutes. Verify identity through a trusted channel before granting a customer the 15-minute shipment link. Never send the link to an unverified recipient.
 
 External inference is disabled by default. [Provider approval, billing limits and privacy controls](docs/architecture.md) describe enabling it safely. Set COHORT_COST_INR only for the same cohort and time period as the dashboard.
+
+## Voice checks
+
+The free demo uses a matching device voice where available and server-hosted espeak-ng otherwise. Hinglish stays Roman on screen and uses curated Hindi phonetics for speech. Private addresses are excluded from speech. Run `npm run voice:check` for isolated local checks or `npm run voice:check -- --hosted` for the public synthetic demo. These checks verify WAV payloads and language switching without contacting the TMS.

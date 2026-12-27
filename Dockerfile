@@ -1,6 +1,8 @@
 FROM node:24-bookworm-slim
 WORKDIR /srv/dellivery
-COPY package.json *.js ./
+COPY package.json package-lock.json ./
+RUN npm ci --ignore-scripts --no-audit --no-fund
+COPY *.js ./
 COPY web/ ./web/
 COPY test/ ./test/
 RUN npm test

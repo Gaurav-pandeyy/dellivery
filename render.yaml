@@ -4,7 +4,7 @@ services:
     runtime: node
     region: singapore
     plan: free
-    buildCommand: npm test
+    buildCommand: npm ci --ignore-scripts --no-audit --no-fund && npm test
     startCommand: node server.js
     healthCheckPath: /api/health
     autoDeployTrigger: "off"

@@ -41,6 +41,7 @@ async function api(path, body, headers = {}, signal) {
     signal,
     cache: 'no-store',
   })
+  if (path === 'customer/speech' && r.ok) return r.blob()
   const data = await r.json()
   if (!r.ok) throw Error(data.error || 'Unavailable')
   return data
@@ -242,6 +243,7 @@ function customer() {
   let token = location.hash.slice(1),
     state = null,
     busy = false,
+    turn = 0,
     clock,
     finishing = false
   history.replaceState(null, '', location.pathname)
@@ -261,12 +263,20 @@ function customer() {
   }
   function show(s) {
     if (!token || finishing || s.version < state?.version) return
+    if (state && (s.version !== state.version || s.lang !== state.lang) && voice.active())
+      voice.interrupt()
     const update =
       state?.version !== s.version ||
       state?.messages.length !== s.messages.length ||
       state?.phase !== s.phase
     const windowsChanged = JSON.stringify(state?.windows) !== JSON.stringify(s.windows)
+    const languageChanged = state?.lang !== s.lang
     state = s
+    if ($('voiceLanguage')) {
+      if (languageChanged || document.activeElement !== $('voiceLanguage'))
+        $('voiceLanguage').value = s.lang
+      $('voiceLanguage').disabled = s.phase !== 'open' || s.stopped
+    }
     $('intro').hidden = true
     $('room').hidden = false
     const ended = s.stopped || s.phase === 'closed'
@@ -318,20 +328,32 @@ function customer() {
   }
   async function send(text) {
     if (!text || !state || (busy && text !== 'STOP')) return
+    const ticket = ++turn
     busy = true
     voice.interrupt()
     const id = crypto.randomUUID()
     $('send').querySelector('button').disabled = true
     try {
       const r = await post('message', { id, text, version: state.version, voice: voice.active() })
+      if (ticket !== turn || finishing) return
       show(r)
       if (!r.stopped && r.messages.at(-1)?.from === 'agent') voice.speak(r.messages.at(-1).text, id)
     } catch (e) {
-      notify(e)
+      if (ticket === turn) notify(e)
     } finally {
-      busy = false
-      $('send').querySelector('button').disabled = false
+      if (ticket === turn) {
+        busy = false
+        $('send').querySelector('button').disabled = false
+      }
     }
+  }
+  $('voiceLanguage').onchange = () => {
+    const value = $('voiceLanguage').value
+    if (busy) {
+      $('voiceLanguage').value = state.lang
+      return
+    }
+    void send({ en: 'English', hi: 'Hindi', hinglish: 'Hinglish', ta: 'Tamil' }[value])
   }
   async function enter() {
     await sync()

@@ -20,7 +20,7 @@ This submission is a separate Node service using the supplied encrypted evaluato
 
 ## Separate entry points
 
-The public [review desk](https://dellivery-ndr-recovery-uw3a.onrender.com/review) creates an in-memory inbox of synthetic cases per browser session. Keep customer and operator tabs in the same browser profile so they share the demo cookie. These cases use simulated write-backs and are isolated from the password-protected `/ops` inbox, the practice chat and the evaluation API. The free preview loses session state on restart.
+The public [review desk](https://dellivery-ndr-recovery-uw3a.onrender.com/review) creates an in-memory inbox of synthetic cases per browser session. Keep customer and operator tabs in the same browser profile so they share the demo cookie. Reviewers need no credentials; the private inbox is not part of the public navigation. These cases use simulated write-backs and are isolated from the password-protected `/ops` inbox, the practice chat and the evaluation API. The free preview loses session state on restart.
 
 ## Reading the dashboard
 

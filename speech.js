@@ -1,6 +1,8 @@
 import { Worker } from 'node:worker_threads'
 import { createHash } from 'node:crypto'
-import { spokenText } from './voice-copy.js'
+import { readFile } from 'node:fs/promises'
+import { existsSync } from 'node:fs'
+import { demoSpeech, spokenText } from './voice-copy.js'
 
 const voices = Object.freeze({ en: 'en-in', hi: 'hi', hinglish: 'hi', ta: 'ta' })
 const maxCacheBytes = 4 * 1024 * 1024
@@ -20,8 +22,16 @@ export function currentSpeech(s) {
     return ''
   const last = s.messages?.at(-1)
   if (last?.from !== 'agent') return ''
-  return spokenText(s.lang, last.text)
+  return demoSpeech(s, last.text) || spokenText(s.lang, last.text)
 }
+
+// Each pre-rendered phrase is keyed by its complete approved text. A changed
+// line cannot play an old confirmation. No user-supplied filenames or speech.
+function clipURL(lang, text) {
+  const id = createHash('sha256').update(lang + '\0' + text).digest('hex')
+  return new URL('./.voices/' + id + '.wav', import.meta.url)
+}
+export const hasNeuralVoice = (lang, text) => Boolean(text && existsSync(clipURL(lang, text)))
 
 function render(voice, text) {
   return new Promise((resolve, reject) => {
@@ -88,6 +98,7 @@ export function synthesize(lang, text) {
     return Promise.resolve(wav)
   }
   if (pending.has(key)) return pending.get(key)
+  if (hasNeuralVoice(lang, text)) return readFile(clipURL(lang, text))
   if (pending.size >= 8) return Promise.reject(unavailable())
   const promise = new Promise((resolve, reject) => {
     queue.push({ key, voice, text, resolve, reject, created: Date.now() })

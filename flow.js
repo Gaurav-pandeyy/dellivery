@@ -11,6 +11,7 @@ import {
   address,
   schedule,
   offered,
+  correctedSlot,
 } from './language.js'
 import { describe, say } from './copy.js'
 import { deliveryText, languageOnly, stripLanguage, supportOnly, actionIntent, addressText, addressRequest } from './scope.js'
@@ -226,11 +227,12 @@ export async function turn(s, text, io, opts = {}) {
   if (lang.unsupported || !policy(s).languages.includes(lang.lang) || opts.uncertain)
     return clarify('help')
   const intent = actionIntent(content)
+  const correction = correctedSlot(content)
   const timing = schedule(content, now)
   if (!selector && !confirmed && !declined && !support && !addressData && !addressChange && !commercialRequest &&
       !intent.disputed && !intent.refuse && !intent.pay && !timing.date && !timing.slot) return redirect()
   if (lang.explicit) s.preferred = lang.lang
-  s.lang = s.preferred || lang.lang
+  s.lang = s.preferred || (s.demo ? s.lang : lang.lang)
   if (commercialRequest) return clarify('commercial')
   if (support) {
     clear(s)
@@ -262,6 +264,7 @@ export async function turn(s, text, io, opts = {}) {
   if (hasTime && !disputed && !refuse && !pay && /\b(?:cancel|return|refuse|prepaid|upi|payment|pay)\b|रद्द|प्रीपेड|திருப்பி|ரத்து/u.test(content)) return redirect()
   if ([hasTime, disputed || refuse, pay, isAddress].filter(Boolean).length > 1) return clarify()
   if (selector) return s.plan ? describe(s, s.plan) : prompt(s)
+  if (correction && !(s.plan?.tool === 'reattempt' && s.plan.until > now)) return clarify()
   if (hasTime && choice.conflict) return clarify()
   if (disputed) {
     const q = propose(rto())
@@ -302,12 +305,16 @@ export async function turn(s, text, io, opts = {}) {
   if (!hasTime) return redirect()
   if (s.step === 'address') return clarify('address')
   const prev = s.partial?.until > now ? s.partial : {}
+  if (correction && s.plan?.tool === 'reattempt' && s.plan.until > now) {
+    timing.date ||= s.plan.body.date
+    timing.slot = correction
+  }
   const date = choice.date || prev.date,
     slot = choice.slot || prev.slot
   clear(s)
   if (!date || !slot) {
     s.partial = { date, slot, until: now + 180000 }
-    return prompt(s)
+    return say(s, date ? 'askSlot' : 'askDay')
   }
   if (!offered(now, { date, slot })) return clarify()
   const p = {

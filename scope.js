@@ -16,7 +16,18 @@ const common = set(`a an the i me my it this that you your will to be am is plea
  upi online pay payment link prepaid cod cash paid money switch
  discount refund cashback rebate free shipping give accept
  return cancel refuse refusal ordered order anymore never don't don t wapas wap as vapas
- lijiye mat now
+ lijiye mat now actually make that works suits fine instead slot time would suit sorry rather sounds is right
+ please yes correct okay sure does work for this me should be will be convenient suitable possible preferred prefer anytime whenever timewise okay
+ naalaikku kaalaiyil madhiyathil maalaiyil
+ monday tuesday wednesday thursday friday saturday sunday somvaar mangalvaar budhvaar guruvaar shukravaar shanivaar
+ baj baje badhiya chale chalega chalegi rakh rakho kar dena
+ hai haanji haanji haan hanji ji haan bilkul pakka done theekhai
+ naal nalaikku venum vendum sari seri aam aamanga aama aamaanga ok vaanga
+ நாளைக்கு திங்கள் செவ்வாய் புதன் வியாழன் வெள்ளி சனி ஞாயிறு
+ सोमवार मंगलवार बुधवार गुरुवार शुक्रवार शनिवार रविवार मॉर्निंग आफ्टरनून अफ्टरनून ईवनिंग इवनिंग
+ देना कर देंगे ठीक रहेगा चलेगा सही रख दीजिए कृपया हाँजी
+ மாற்றுங்கள் பதிலாக சரிங்க ஆமாங்க நாளைக்கு காலைல மாலையில் மாலைக்கு மதியம் மதியத்தில்
+ हाँ जी हांजी बिल्कुल पक्का अच्छा असल में बजाय रखो रख दीजिए चलेगा चलेगी सही रहेगा समय बजे कीजिए कर दीजिए
  `.trim())
 const native = set(`हाँ हां जी सही ठीक है हूँ हूं
  कल परसों परसो आज सुबह सवेरे दोपहर शाम को में पर और से के की का लिए चाहिए

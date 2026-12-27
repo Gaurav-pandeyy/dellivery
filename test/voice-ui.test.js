@@ -27,12 +27,12 @@ function setup(state, options = {}) {
   }
   globalThis.document = { getElementById: (id) => nodes[id] ??= {}, addEventListener() {} }
   globalThis.window = { speechSynthesis: synth, SpeechSynthesisUtterance: Utterance,
-    AudioContext: Context, addEventListener() {} }
+    AudioContext: options.Context || Context, SpeechRecognition: options.Recognition, addEventListener() {} }
   const post = async (...args) => {
     requests.push(args)
     return options.post ? options.post(...args) : new Blob(['wav'], { type: 'audio/wav' })
   }
-  const ui = callUI({ current: () => state, post, show() {}, notify() {} })
+  const ui = callUI({ current: () => state, post, show() {}, notify() {}, send: options.send })
   return { nodes, events, spoken, requests, voices, sources, ui, close() {
     ui.hangup(false)
     delete globalThis.document
@@ -138,16 +138,131 @@ test('completed calls retain replay without prompting for replies or microphone'
     assert.equal(f.nodes.disclosure.hidden, true)
     for (const name of ['mic', 'finish', 'consent']) assert.equal(f.nodes[name].hidden, true)
     f.spoken[0].onend()
-    assert.match(f.nodes.status.textContent, /Complete.*Replay or hang up/)
+    assert.match(f.nodes.status.textContent, /Complete.*Replay or end voice/g)
     f.nodes.replay.onclick()
     assert.equal(f.spoken.length, 2)
     f.nodes.interrupt.onclick()
-    assert.match(f.nodes.status.textContent, /Complete.*Replay or hang up/)
+    assert.match(f.nodes.status.textContent, /Complete.*Replay or end voice/g)
     f.voices.length = 0
     f.nodes.replay.onclick()
     await tick()
     assert.equal(f.sources[0].started, true)
     f.sources[0].onended()
-    assert.match(f.nodes.status.textContent, /Complete.*Replay or hang up/)
+    assert.match(f.nodes.status.textContent, /Complete.*Replay or end voice/g)
   } finally { f.close() }
+})
+
+test('recognition requires consent, follows locale, stops for playback and resumes', async () => {
+  const instances = [], sent = []
+  class Recognition {
+    constructor() { instances.push(this) }
+    start() { this.started = true }
+    abort() { this.aborted = true }
+  }
+  const s = state('hinglish', 'कल ईवनिंग')
+  s.demo = true
+  const f = setup(s, { Recognition, send: async (text) => { sent.push(text) } })
+  try {
+    f.nodes.call.onclick()
+    assert.match(f.nodes.disclosure.textContent, /browser may send microphone audio/)
+    assert.equal(instances.length, 0)
+    f.spoken[0].onend()
+    f.nodes.consent.onclick()
+    const r = instances[0], late = r.onresult
+    assert.equal(r.lang, 'hi-IN')
+    assert.equal(r.started, true)
+    r.onresult({ resultIndex: 0, results: [Object.assign([{ transcript: 'Kal evening' }], { isFinal: true })] })
+    assert.deepEqual(sent, ['Kal evening'])
+    assert.equal(r.aborted, true)
+    late({ resultIndex: 0, results: [Object.assign([{ transcript: 'duplicate' }], { isFinal: true })] })
+    assert.equal(sent.length, 1)
+    s.version++
+    s.lang = 'ta'
+    s.speechText = 'வணக்கம்'
+    f.ui.speak('வணக்கம்')
+    assert.equal(instances.length, 1)
+    f.spoken.at(-1).onend()
+    assert.equal(instances[1].lang, 'ta-IN')
+    const stale = instances[1].onresult
+    f.ui.hangup(false)
+    stale({ resultIndex: 0, results: [Object.assign([{ transcript: 'late' }], { isFinal: true })] })
+    assert.equal(sent.length, 1)
+    assert.equal(instances[1].aborted, true)
+  } finally { f.close() }
+})
+
+test('private sessions never use browser recognition or remote voices', async () => {
+  class Recognition { constructor() { throw Error('must not start') } }
+  const s = state('hi', 'नमस्ते')
+  s.audio = true
+  s.audioProvider = 'local'
+  const f = setup(s, { Recognition })
+  f.voices.splice(0, f.voices.length, { lang: 'hi-IN', localService: false, name: 'Google' })
+  try {
+    f.nodes.call.onclick()
+    await tick()
+    assert.match(f.nodes.disclosure.textContent, /demo server for Whisper transcription/)
+    assert.equal(f.spoken.length, 0)
+    assert.equal(f.requests[0][0], 'speech')
+  } finally { f.close() }
+})
+
+test('natural server voice takes priority over available local synthesis', async () => {
+  const s = state('en', 'Hello')
+  s.naturalVoice = true
+  const f = setup(s)
+  try {
+    f.nodes.call.onclick()
+    await tick()
+    assert.equal(f.spoken.length, 0)
+    assert.equal(f.requests[0][0], 'speech')
+    assert.equal(f.sources[0].started, true)
+  } finally { f.close() }
+})
+
+test('direct upload is separately consented and resamples 48 kHz microphone capture', async () => {
+  const instances = [], captures = [], track = { stopped: false, stop() { this.stopped = true } }
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'navigator')
+  Object.defineProperty(globalThis, 'navigator', { configurable: true, value: {
+    mediaDevices: { async getUserMedia() { captures.push(true); return { getTracks: () => [track] } } },
+  } })
+  class Context {
+    constructor() { this.sampleRate = 48000; this.state = 'running'; this.destination = {}; instances.push(this) }
+    resume() { return Promise.resolve() }
+    close() { return Promise.resolve() }
+    createMediaStreamSource() { return { connect() {} } }
+    createScriptProcessor() { return this.processor = { connect() {} } }
+  }
+  class Recognition { start() {} abort() {} }
+  const s = state('en', 'Hello')
+  Object.assign(s, { demo: true, audio: true, audioProvider: 'local' })
+  const f = setup(s, { Context, Recognition, post: async (path) => path === 'audio'
+    ? { silence: true } : new Blob(['wav']) })
+  try {
+    f.nodes.call.onclick()
+    f.spoken[0].onend()
+    f.nodes.voiceInput.value = 'upload'
+    f.nodes.voiceInput.onchange()
+    assert.equal(captures.length, 0)
+    assert.match(f.nodes.disclosure.textContent, /demo server for Whisper transcription/)
+    f.nodes.consent.onclick()
+    await tick()
+    assert.equal(captures.length, 1)
+    const proc = instances.at(-1).processor
+    const x = new Float32Array(2048).fill(0.1)
+    for (let i = 0; i < 3; i++) proc.onaudioprocess({ inputBuffer: { getChannelData: () => x } })
+    await f.nodes.finish.onclick()
+    const request = f.requests.find(([path]) => path === 'audio')
+    assert.ok(request)
+    assert.ok(request[1] instanceof Int16Array)
+    assert.equal(request[1].length, 3200)
+    assert.equal(request[1][3199], 0)
+    assert.equal(request[2]['x-consent'], 'yes')
+    f.nodes.interrupt.onclick()
+    assert.equal(track.stopped, true)
+  } finally {
+    f.close()
+    if (previous) Object.defineProperty(globalThis, 'navigator', previous)
+    else delete globalThis.navigator
+  }
 })

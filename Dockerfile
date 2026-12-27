@@ -5,6 +5,7 @@ RUN npm ci --ignore-scripts --no-audit --no-fund
 COPY *.js ./
 COPY web/ ./web/
 COPY test/ ./test/
+COPY scripts/ ./scripts/
 RUN npm test
 ENV HOST=0.0.0.0 PORT=3000
 USER node

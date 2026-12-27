@@ -597,3 +597,55 @@ label {
     max-height: 72px;
   }
 }
+#voiceHint {
+  padding: 0 18px 10px;
+}
+#voicePrivacy {
+  color: var(--muted);
+}
+#voice .row {
+  align-items: center;
+}
+@media (max-width: 560px) {
+  #call,
+  #voice button,
+  #send button,
+  #stop {
+    min-height: 44px;
+  }
+  #voice {
+    max-height: 44%;
+  }
+  #voiceHint {
+    padding: 0 12px 8px;
+  }
+  .top .stretch {
+    display: none;
+  }
+  .top > div:nth-child(2) {
+    flex: 1;
+    min-width: 0;
+  }
+  .top button {
+    padding: 8px;
+  }
+  #voice .row {
+    gap: 6px;
+  }
+}
+@media (max-width: 560px) {
+  #voice > .row:first-child {
+    position: sticky;
+    top: -8px;
+    z-index: 1;
+    background: #fff5eb;
+    padding: 4px 0;
+  }
+  #voice .voice-language {
+    flex-wrap: wrap;
+    gap: 4px 8px;
+  }
+  #voice select {
+    min-height: 40px;
+  }
+}

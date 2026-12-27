@@ -1,6 +1,6 @@
 # Dellivery · NDR recovery desk
 
-A failed cash-on-delivery attempt opens a conversation in English, Hindi, Hinglish or Tamil. A customer can correct the issue, review the proposed change, and confirm it. The rule-based agent checks the carrier receipt or reads the shipment back before reporting success. Optional voice transcription and model review are disabled on the free preview.
+A failed cash-on-delivery attempt opens a conversation in English, Hindi, Hinglish or Tamil. A customer can correct the issue, review the proposed change, and confirm it. The rule-based agent checks the carrier receipt or reads the shipment back before reporting success. Browser voice conversations are available for synthetic practice when microphone processing is enabled. Private transcription and model review remain gated.
 
 [Try the operations demo](https://dellivery-ndr-recovery-uw3a.onrender.com/review) · [Practice chat](https://dellivery-ndr-recovery-uw3a.onrender.com/) · [Operator sign-in](https://dellivery-ndr-recovery-uw3a.onrender.com/ops) · [Health](https://dellivery-ndr-recovery-uw3a.onrender.com/api/health)
 
@@ -28,7 +28,18 @@ Open the [operations demo](http://127.0.0.1:3000/review), [practice chat](http:/
 1. Filter the desk for Unreachable. Choose **Open customer chat** and then **Launch secure chat in a new tab**. Leave both tabs open.
 2. Request a valid window. Try “Kal shaam delivery kar do” if tomorrow is not Sunday. Check the date, period and reference to the current address before replying “Haan”. Inspect the timeline. Use **Simulate delivery** to count a rescue in local mode.
 3. In an address case, submit the house number, street, landmark, city and PIN through the form. Review and confirm. Take over, send a reviewed response, then resume automation.
-4. The browser call plays approved speech with typed or tapped customer replies. Use the in-call language selector, Replay or Interrupt. Microphone capture remains disabled unless provider approval, a free allocation, HTTPS or loopback, and explicit consent are in place. There is no external telephone dialing or real WhatsApp delivery.
+4. Choose **Voice conversation** in the browser. Select the language, review the microphone processor disclosure and agree to enable listening. Short turns resume automatically after the agent speaks. Use **Interrupt**, **Replay** or **End voice** at any time. Type or tap a reply as an alternative. No telephone call or WhatsApp message is placed.
+
+For local synthetic voice input on Linux, prepare the assets before starting the server.
+
+```sh
+npm run voice:build
+DEMO_MIC=1 npm start
+```
+
+The build uses Python 3.12, pip, curl, tar, a C/C++ toolchain and CMake (or pip-installed CMake). It downloads pinned, SHA-256-verified Piper voice models and a multilingual Whisper model and builds whisper.cpp. Downloads require network access. Generated clips and model caches are ignored by Git. See [voice licenses and privacy](docs/architecture.md#voice-processing-and-licenses). Microphone access requires HTTPS or loopback.
+
+The browser can use its own speech recognition service, which may send audio to the browser vendor. Where enabled, **Direct audio upload** sends short recordings to the demo server for Whisper transcription. The choice and consent are shown before capture. Browser support, recognition quality, and voice availability vary. Private desk sessions retain the separately approved Cloudflare gate.
 
 ## Reproduce the evaluation
 
@@ -69,4 +80,4 @@ External inference is disabled by default. [Provider approval, billing limits an
 
 ## Voice checks
 
-The free demo uses a matching device voice where available and server-hosted espeak-ng otherwise. Hinglish stays Roman on screen and uses curated Hindi phonetics for speech. Private addresses are excluded from speech. Run `npm run voice:check` for isolated local checks or `npm run voice:check -- --hosted` for the public synthetic demo. These checks verify WAV payloads and language switching without contacting the TMS.
+The demo prefers pre-rendered Piper clips for reviewed speech. A matching browser voice or server espeak-ng can be used when a clip is unavailable. Hinglish stays Roman on screen and uses curated Hindi phonetics for speech. Private addresses are excluded from speech. Run `npm run voice:check` for isolated local checks or `npm run voice:check -- --hosted` for the public synthetic demo. These checks verify WAV payloads and language switching without contacting the TMS.

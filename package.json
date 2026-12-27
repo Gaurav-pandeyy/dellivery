@@ -8,10 +8,12 @@
   },
   "scripts": {
     "start": "node --env-file-if-exists=.env server.js",
-    "test": "node --test test/*.test.js && node test/eval-local.mjs && node test/eval-confirmation.mjs",
+    "test": "node --test --test-concurrency=2 test/*.test.js && node test/eval-local.mjs && node test/eval-confirmation.mjs",
     "evaluate": "node scripts/evaluate.js",
     "sandbox": "node --env-file-if-exists=.env scripts/sandbox.js",
-    "voice:check": "node scripts/voice-smoke.js"
+    "voice:check": "node scripts/voice-smoke.js",
+    "voice:build": "node scripts/build-voice.js",
+    "posttest": "node scripts/build-voice.js --render-only"
   },
   "dependencies": {
     "espeak-ng": "1.0.2"

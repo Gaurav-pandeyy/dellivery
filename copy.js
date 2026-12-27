@@ -162,6 +162,18 @@ const words = {
     'Main delivery mein help karne ke liye yahan hoon. Kya dikkat hai?',
     'விநியோகத்தில் உதவ இங்கே இருக்கிறேன். என்ன சிக்கல் என்று சொல்லுங்கள்.',
   ],
+  askDay: [
+    'Which day works for you?',
+    'कौन सा दिन ठीक रहेगा?',
+    'Kaunsa din theek rahega?',
+    'எந்த நாள் வசதியாக இருக்கும்?',
+  ],
+  askSlot: [
+    'What time works, morning, afternoon or evening?',
+    'कौन सा समय ठीक रहेगा, सुबह, दोपहर या शाम?',
+    'Kaunsa time theek rahega, subah, dopahar ya shaam?',
+    'எந்த நேரம் வசதியாக இருக்கும், காலை, மதியம் அல்லது மாலை?',
+  ],
   recorded: [
     'Demo availability recorded. No shipment changed.',
     'डेमो में समय दर्ज हुआ। शिपमेंट नहीं बदला।',

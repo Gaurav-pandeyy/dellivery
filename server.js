@@ -8,7 +8,8 @@ import { evalHooks } from './eval-hooks.js'
 import { desk } from './desk.js'
 import { limits, audioReady, transcribe } from './voice.js'
 import { quickML } from './zoho.js'
-import { currentSpeech, synthesize } from './speech.js'
+import { currentSpeech, hasNeuralVoice, synthesize } from './speech.js'
+import * as localSpeech from './local-asr.js'
 
 function equal(a, b) {
   const x = Buffer.from(a || ''),
@@ -41,7 +42,7 @@ const assets = {
   '/mark.svg': 'mark.svg',
 }
 const types = { html: 'text/html', js: 'text/javascript', css: 'text/css', svg: 'image/svg+xml' }
-export function create(env = process.env, request = fetch) {
+export function create(env = process.env, request = fetch, localASR = localSpeech) {
   const local = !env.PILOT_TOKEN && !env.OPS_PASSWORD && (!env.HOST || env.HOST === '127.0.0.1')
   if (!local && (!env.OPS_PASSWORD || env.OPS_PASSWORD.length < 16 || !(env.STATE_SECRET?.length >= 32)))
     throw Error('Set OPS_PASSWORD and STATE_SECRET first')
@@ -62,6 +63,10 @@ export function create(env = process.env, request = fetch) {
   const privateInbox = desk(db, env, ml, request)
   const evalEnv = { DB: adapter(db), ENABLE_EVAL: env.ENABLE_EVAL, EVAL_SECRET: env.EVAL_SECRET }
   const allowed = audioReady(env, budget)
+  // Only short-lived synthetic sessions can opt in to this on-host processor.
+  // An existing private desk's consent, providers and budgets remain unchanged.
+  const demoMic = (env.DEMO_MIC === '1' || (env.RENDER === 'true' && env.DEMO_MIC !== '0')) &&
+    localASR.localReady()
   const timers = [],
     recordings = new Set()
   // Reviewer state is deliberately separate from the configured production desk.
@@ -152,11 +157,11 @@ export function create(env = process.env, request = fetch) {
           .end(readFileSync(new URL('web/' + name, import.meta.url)))
       }
       if (reviewing && path.startsWith('/api/') && !/^\/api\/(ops(?:\/|$)|customer(?:\/|$))/.test(path)) reject(404)
-      if (reviewing && path === '/api/customer/audio') reject(404)
+      if (reviewing && !demoMic && path === '/api/customer/audio') reject(404)
       if (get && path === '/api/health') return json({ ok: true })
       if (!get && req.method !== 'POST') reject(405)
       if (!get && req.headers['sec-fetch-site'] === 'cross-site') reject(403)
-      const audio = !reviewing && path === '/api/customer/audio'
+      const audio = path === '/api/customer/audio'
       if (
         !get &&
         !req.headers['content-type']?.startsWith(audio ? 'application/octet-stream' : 'application/json')
@@ -192,7 +197,17 @@ export function create(env = process.env, request = fetch) {
       const token = req.headers['x-session']
       if (!token) reject(401)
       const s = inbox.session(token)
-      const show = () => json({ ...inbox.view(s), speechText: currentSpeech(s), audio: reviewing ? false : allowed, ml: reviewing ? false : Boolean(ml) })
+      const practiceVoice = reviewing || s.demo === true
+      const audioProvider = practiceVoice && demoMic ? 'local' :
+        !reviewing && allowed ? 'cloudflare' : null
+      const show = () => {
+        const speechText = currentSpeech(s)
+        return json({
+          ...inbox.view(s), speechText, practiceVoice,
+          naturalVoice: hasNeuralVoice(s.lang, speechText),
+          audioProvider, audio: Boolean(audioProvider), ml: !reviewing && Boolean(ml),
+        })
+      }
       if (path === '/api/customer' && get) return show()
       if (get) reject(404)
       if (path === '/api/customer/speech') {
@@ -223,7 +238,8 @@ export function create(env = process.env, request = fetch) {
         return json({ ok: true })
       }
       if (audio) {
-        if (!allowed || s.phase !== 'open' || s.stopped || recordings.has(s.id)) reject(409)
+        if (!audioProvider || s.phase !== 'open' || s.stopped || recordings.has(s.id)) reject(409)
+        if (req.headers['x-consent'] !== 'yes') reject(400)
         const v = Number(req.headers['x-version']),
           epoch = s.epoch,
           id = req.headers['x-turn']
@@ -234,13 +250,11 @@ export function create(env = process.env, request = fetch) {
           throw e
         })
         try {
-          const result = await transcribe(
-            bytes,
-            req.headers['x-consent'] === 'yes',
-            env,
-            budget,
-            request,
-          )
+          if (bytes.length < 6400 || bytes.length % 2) reject(400)
+          if (s.epoch !== epoch || v !== s.version || s.stopped || res.destroyed) reject(409)
+          const result = audioProvider === 'local'
+            ? await localASR.transcribeLocal(bytes, s.lang)
+            : await transcribe(bytes, true, env, budget, request)
           if (!result) return json({ silence: true })
           if (epoch !== s.epoch || s.phase !== 'open' || res.destroyed || inbox.session(token) !== s)
             reject(409)

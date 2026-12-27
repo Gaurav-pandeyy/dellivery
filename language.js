@@ -14,7 +14,7 @@ export const normal = (value) =>
     .replace(/\s+/g, ' ')
     .trim()
 export const yes = (t) =>
-  /^(?:yes(?:,? (?:please|correct|confirm|that's right|do it|that works))?|i confirm|confirmed|confirm|sure|okay|ok|y|haa?n(?:,? (?:ji|sahi hai|kar do|theek hai))?|ji haan|haanji|जी हाँ|जी हां|जी|हाँ|हां|हाँ,? सही है|हां,? सही है|ठीक है|कर दो|पुष्टि करें|ஆம்(?:,? சரி)?|ஆமாம்|சரி|aama)$/u.test(
+  /^(?:yes(?:,? (?:please|correct|confirm|that's right|do it|that works))?|i confirm|confirmed|confirm|sure|okay|ok|y|haa?n(?:,? (?:ji|sahi hai|kar do|theek hai))?|ji haan|haanji|जी हाँ|जी हां|जी|हाँ|हां|हाँ,? सही है|हां,? सही है|ठीक है|कर दो|पुष्टि करें|ஆம்(?:,? சரி)?|ஆமாம்|சரி|aama|yes please|yes correct|yes that works|yes that is right|that works|sounds good|ok sure|okay sure|haan ji|hanji|haan bilkul|bilkul|pakka|theek hai|thik hai|ji bilkul|जी बिल्कुल|बिल्कुल|हाँ जी|हां जी|जी हाँ सही है|ஆமாங்க|சரிங்க|ஆம் சரி)$/u.test(
     t,
   )
 export const no = (t) => /^(?:no|nope|no thanks|nahin?|nhi|नहीं|नही|இல்லை|illa)$/u.test(t)
@@ -50,7 +50,7 @@ export function language(t, prior) {
   if (unsupported(t)) return { unsupported: true }
   if (yes(t) || no(t) || stop(t)) return { lang: prior }
   if (/[\u0b80-\u0bff]/.test(t)) return { lang: 'ta' }
-  if (/[\u0900-\u097f]/.test(t)) return { lang: 'hi' }
+  if (/[\u0900-\u097f]/.test(t)) return { lang: prior === 'hinglish' ? 'hinglish' : 'hi' }
   if (
     /\b(kal|parso|aaj|haan|nahi|karo|chahiye|bhejo|bhej|subah|shaam|dopahar|kar do|hai|tha|ho|accha|pehle|jeeta|lunga|galat)\b/.test(
       t,
@@ -78,10 +78,27 @@ export function windows(now) {
 }
 export const offered = (now, p) => windows(now).some((w) => w.slot === p.slot && w.date === p.date)
 export const periods = {
-  morning: /\b(?:morning|subah|subha|savera|kaalai)\b|सुबह|सवेरे|காலை/u,
-  afternoon: /\b(?:afternoon|dopahar|dophar|dopahr|dopehar|noon|madhiyam)\b|दोपहर|மதியம்|பிற்பகல்/u,
-  evening: /\b(?:evening|shaam|sham|saam|maalai)\b|शाम|மாலை/u,
+  morning: /\b(?:morning|subah|subha|savera|kaalai|kaalaiyil)\b|सुबह|सवेरे|मॉर्निंग|காலை/u,
+  afternoon: /\b(?:afternoon|dopahar|dophar|dopahr|dopehar|noon|madhiyam|madhiyathil)\b|दोपहर|आफ्टरनून|अफ्टरनून|மதியம்|பிற்பகல்/u,
+  evening: /\b(?:evening|shaam|sham|saam|maalai|maalaiyil)\b|शाम|ईवनिंग|इवनिंग|மாலை/u,
 }
+
+// Only a complete correction can replace a pending window. The date is retained
+// by the caller only while that specific proposal is still live.
+export function correctedSlot(t) {
+  const slot = '(morning|afternoon|evening|subah|subha|dopahar|shaam|sham|सुबह|दोपहर|शाम|காலை|மதியம்|மாலை)'
+  const patterns = [
+    new RegExp('^(?:actually[, ]+)?make (?:that|it) ' + slot + '$', 'u'),
+    new RegExp('^(?:no|nope|sorry|नहीं|नही|nahi|nahin|இல்லை)[, ]+' + slot + ' instead$', 'u'),
+    new RegExp('^(?:no|nope|sorry|नहीं|नही|nahi|nahin|இல்லை)[, ]+(?:today|tomorrow|kal|aaj|कल|आज|நாளை|இன்று|monday|tuesday|wednesday|thursday|friday|saturday|\\d{4}-\\d{2}-\\d{2}) ' + slot + ' instead$', 'u'),
+    new RegExp('^' + slot + ' instead$', 'u'),
+    new RegExp('^(?:नहीं|नही)[, ]+' + slot + ' (?:कर दो|कीजिए)$', 'u'),
+    new RegExp('^இல்லை[, ]+' + slot + ' வேண்டும்$', 'u'),
+  ]
+  const match = patterns.map(pattern => t.match(pattern)).find(Boolean)
+  return match ? Object.keys(periods).find(key => periods[key].test(match[1])) || '' : ''
+}
+
 export function schedule(t, now) {
   const hits = Object.keys(periods).filter((p) => periods[p].test(t))
   const dates = new Set(t.match(/\b\d{4}-\d\d-\d\d\b/g) || [])
@@ -92,17 +109,22 @@ export function schedule(t, now) {
       return ' '
     },
   )
-  if (/\b(?:tomorrow|kal|naalai)\b|(?:^|\s)कल(?:\s|$)|நாளை/u.test(rest)) dates.add(day(now, 1))
+  if (/\b(?:tomorrow|kal|naalai|nalaikku|naalaikku)\b|(?:^|\s)कल(?:\s|$)|நாளை|நாளைக்கு/u.test(rest)) dates.add(day(now, 1))
   if (/\b(?:today|aaj)\b|आज|இன்று/u.test(rest)) dates.add(day(now))
   const weekdays = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday']
   for (const word of t.match(/\b(?:sunday|monday|tuesday|wednesday|thursday|friday|saturday)\b/g) ||
     []) {
     dates.add(day(now, (weekdays.indexOf(word) - new Date(day(now)).getUTCDay() + 7) % 7))
   }
+  const localDays = [
+    /रविवार|ஞாயிறு|\bsunday\b/u, /सोमवार|திங்கள்|\bsomvaar\b/u, /मंगलवार|செவ்வாய்|\bmangalvaar\b/u,
+    /बुधवार|புதன்|\bbudhvaar\b/u, /गुरुवार|வியாழன்|\bguruvaar\b/u, /शुक्रवार|வெள்ளி|\bshukravaar\b/u, /शनिवार|சனி|\bshanivaar\b/u,
+  ]
+  localDays.forEach((pattern, index) => {
+    if (pattern.test(t)) dates.add(day(now, (index - new Date(day(now)).getUTCDay() + 7) % 7))
+  })
   // A past absence ("nahi tha") is not a rejection of the next proposed window.
-  const decisive = t
-    .replace(/(?:main ghar pe |cash )?nahi tha[,. ]*/gu, '')
-    .replace(/^(?:नहीं|no|nahi),\s*(?=.*(?:instead|की जगह|बल्कि))/u, '')
+  const decisive = correctedSlot(t) ? '' : t.replace(/(?:main ghar pe |cash )nahi tha[,. ]*/gu, '')
   const conflict =
     hits.length > 1 ||
     dates.size > 1 ||

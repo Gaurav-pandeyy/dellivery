@@ -9,3 +9,7 @@ state/
 pack/
 coverage/
 *.log
+.asr/
+.voices/
+.voice-models/
+__pycache__/

@@ -16,7 +16,7 @@ This submission is a separate Node service using the supplied encrypted evaluato
 | M6 Privacy | Authenticated ops, opaque expiring customer sessions, encrypted state and no transcript in operational event labels. | A trusted operator verifies identity outside the app. Add per-operator identity before wider rollout. |
 | G1 Measurement | Reproducible replay with lost write receipts. Cost is cohort expense divided by confirmed rescues. | No fabricated cost when the numerator or rescue count is missing. |
 | G2 Brands | settings in language.js controls greetings, allowed languages and actions. | Examples are illustrative. A brand cannot disable STOP. |
-| Bonus | Browser voice offer, Hindi and Tamil script and PIN serviceability. | No telephony, background push or silent third-party recognizer. |
+| Bonus | Browser voice offer, Hindi and Tamil script and PIN serviceability. | No telephony or background push. Browser recognition requires explicit consent and may use a browser vendor. |
 
 ## Separate entry points
 
@@ -36,13 +36,29 @@ The inbox counts one current case per waybill. **Contacted** counts shipments wi
 
 The conversation enforces delivery-only scope through a bounded delivery vocabulary and a separate address check. Unusual valid phrasing can therefore receive a redirect. A distraction clears pending proposals and partial drafts, so a later confirmation cannot authorize the discarded proposal. The carrier boundary independently allowlists the five shipment actions and validates their payloads before sending a write.
 
-## Optional voice providers
+## Voice processing and licenses
 
-- The browser never uses SpeechRecognition. Explicit microphone opt-in allows Cloudflare to receive unmasked speech for synchronous [Whisper transcription](https://developers.cloudflare.com/workers-ai/models/whisper-large-v3-turbo/). Only mono 16 kHz signed PCM16, at most 12 seconds or 384,000 bytes, is accepted. The server validates size and silence and constructs the WAV header. The application discards audio. No translation, paid fallback, Groq or batch storage.
-- Enable only after approval with WHISPER_APPROVED=1, CF_FREE_ONLY=1, CF_ACCOUNT_ID, CF_API_TOKEN, WHISPER_DAILY_UNITS and WHISPER_CALL_BOUND. Verify current prices and rounding. Allocate a conservative per-call upper bound of at least 10 units, within the shared account free quota. Missing confidence or probability below 0.8 requires clarification. Clear STOP still suppresses contact.
-- The Zoho India RAG adapter needs the ZOHO variables in .env.example. QUICKML_FREE_ONLY=1 means the operator has confirmed paid usage is blocked. Set QUICKML_MONTHLY_TOKENS and QUICKML_CALL_BOUND only when a conservative bound covers input, retrieval and output. Leave at zero when uncertain. The same SQLite database must back every reservation. Missing usage leaves the full amount charged. Any old deployment must be turned off or budgeted independently.
-- QuickML receives allowlisted scheduling words, language and a reviewed candidate. Other spans are redacted. It cannot edit identifiers, supply consent or submit a tool. One optional fence and one exact flat JSON object are allowed. Extra keys, duplicate fields, invalid actions or disagreement with the draft force clarification. The server supplies consequential wording.
-- Speech prefers a matching device voice and otherwise uses server-hosted espeak-ng 1.0.2, a linked npm dependency licensed GPL-3.0-or-later. Its output is synthetic audio. Only server-approved template messages and formatted dates are spoken. Private addresses are excluded. Hinglish remains Roman on screen and uses curated Hindi phonetics with the Hindi voice. The in-call language selector, Replay and Interrupt control playback. The free demo accepts tapped or typed replies. Microphone input remains gated by provider approval, budget and consent.
+**Conversation.** The browser offers voice for synthetic practice and reviewer sessions. The customer chooses English, Hindi, Hinglish or Tamil, then explicitly enables the disclosed microphone processor for the conversation. Browser recognition uses the matching locale and may send audio to the browser vendor. Where direct upload is enabled, the customer can select it and consent again. Recognition failure can offer that alternative. Short turns resume after playback. Interrupt, text entry, language changes, end voice and page hiding stop capture. There is no telephone dialing. Browser support, accent handling and code-switching accuracy vary. Review the proposal before confirming.
+
+**Direct upload.** With DEMO_MIC=1 and prepared assets, synthetic sessions send mono 16 kHz PCM16, up to 12 seconds, to the demo server. Whisper runs on that server using whisper.cpp. The server uses private temporary files and removes them after processing, including failures and timeouts. Transcripts follow the session retention rules. Audio can contain sensitive information. Use fictional details in the public demo. Uploads require HTTPS or loopback and explicit consent. The server permits one local transcription at a time. The small model can miss short replies or code-switched speech, and uncertain results may require clarification.
+
+**Private desk.** The existing Cloudflare route remains off unless explicitly approved. Enabling it requires WHISPER_APPROVED=1, CF_FREE_ONLY=1, CF_ACCOUNT_ID, CF_API_TOKEN, WHISPER_DAILY_UNITS and WHISPER_CALL_BOUND, with durable budget storage. Verify current prices and rounding. Allocate a conservative per-call upper bound of at least 10 units within the shared free quota. Unmasked audio goes to [Cloudflare Whisper](https://developers.cloudflare.com/workers-ai/models/whisper-large-v3-turbo/) only after consent. The application discards audio. Missing confidence or probability below 0.8 requires clarification. Clear STOP still suppresses contact.
+
+**Speech output.** Reviewed template speech prefers pre-rendered Piper clips when available. The browser may use a matching voice, including a network voice for public synthetic speech after disclosure. The server can synthesize approved text with espeak-ng 1.0.2, a GPL-3.0-or-later dependency. Private addresses are excluded. Hinglish uses curated Hindi phonetics for speech. Device voices and vendor processing depend on browser settings.
+
+**Build and attribution.** `npm run voice:build` prepares the Linux local ASR and renders the fixed speech inventory. Use Python 3.12 with pip, curl, tar, a C/C++ compiler and CMake. The scripts pin source revisions and SHA-256 hashes for downloads, including model configurations. CMake can be installed temporarily with pip. Weights are downloaded into ignored local directories and are not redistributed in this repository.
+
+| Voice | Model and attribution | Terms |
+| --- | --- | --- |
+| English | [Lessac medium](https://huggingface.co/rhasspy/piper-voices/blob/main/en/en_US/lessac/medium/MODEL_CARD), Lessac Technologies and Voice Factory International, Blizzard 2013 | [Research license](https://www.cstr.ed.ac.uk/projects/blizzard/2013/lessac_blizzard2013/license.html) for the underlying data excludes commercial use. Review rights before use. |
+| Hindi and Hinglish | [Pratham medium](https://huggingface.co/rhasspy/piper-voices/blob/main/hi/hi_IN/pratham/medium/MODEL_CARD), trained by [PravalX](https://github.com/PravalX) using AI4Bharat data | Training data is [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). Use this demo voice for noncommercial purposes only. |
+| Tamil | [Rasa male medium](https://huggingface.co/tinisoft/piper-ta_IN-rasa_male-medium), published by tinisoft, based on AI4Bharat Rasa by Praveen Srinivasa Varadhan, Ashwin Sankar, Giri Raju and Mitesh M. Khapra | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Credit the authors and indicate changes. |
+
+The voice cards and underlying data terms govern use. Obtain suitable rights and replace restricted voices before commercial deployment.
+
+**Model review.** The Zoho India RAG adapter needs the ZOHO variables in .env.example. QUICKML_FREE_ONLY=1 means the operator has confirmed paid usage is blocked. Set QUICKML_MONTHLY_TOKENS and QUICKML_CALL_BOUND only when a conservative bound covers input, retrieval and output. Leave at zero when uncertain. The same SQLite database must back every reservation. Missing usage leaves the full amount charged. Any old deployment must be turned off or budgeted independently.
+
+QuickML receives allowlisted scheduling words, language and a reviewed candidate. Other spans are redacted. It cannot edit identifiers, supply consent or submit a tool. One optional fence and one exact flat JSON object are allowed. Extra keys, duplicate fields, invalid actions or disagreement with the draft force clarification. The server supplies consequential wording.
 
 ## Deployment and scaling
 

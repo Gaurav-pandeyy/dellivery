@@ -54,7 +54,7 @@ For a separate end-to-end test, `npm run sandbox -- --hosted` creates another di
 
 Both public Render evaluation POST routes were tested against one fresh disposable challenge TMS tenant in groups across five waybills. Conflicting Tamil input produced no booking. After repeated confirmation, the carrier showed exactly one additional timeline event for the correct date and evening slot. A five-digit PIN was rejected, 600001 was unserviceable, and 600046 was accepted. The address read-back matched the line, landmark, city and PIN. STOP persisted and the next message received no reply. Hindi prepaid left PREPAID_PENDING, and explicit refusal produced RTO_CONFIRMED. All five outcomes passed while PIN serviceability was checked against the hosted carrier. These live checks are separate from the simulated offline replay above.
 
-Before a real pilot, check the courier run sheet for duplicates, verify STOP propagation across channels, confirm the PIN response for known service areas and test an expired customer link. Test microphone access only after data handling and spending controls have been approved.
+Before a real pilot, check the courier run sheet for duplicates, verify STOP propagation across channels, confirm the PIN response for known service areas and test an expired customer link. Test microphone access only after data handling and any applicable spending controls have been approved.
 
 ## Voice checks
 
@@ -63,3 +63,10 @@ Run `npm run voice:check` for isolated local checks. Run `npm run voice:check --
 Release check · 27 Dec 2026
 
 The hosted voice check passed for English, Hindi, Hinglish and Tamil, with distinct non-silent openings and approved proposal and final WAV clips. In Chrome, English playback was interrupted and replayed. The 28 Dec evening slot survived switches through Hindi, Hinglish and Tamil. Tamil confirmation and playback completed before hang-up. Microphone transcription was tested with mocked provider data only.
+
+
+### Current voice validation
+
+The release check above records a historical run. For the new conversation flow, run `node --test test/voice-ui.test.js test/edge.test.js` for mocked lifecycle, consent, playback and upload coverage. After building local assets, run `npm run voice:check` for speech output checks. The automated checks do not establish live microphone accuracy.
+
+For a manual browser check, run `npm run voice:build` and `DEMO_MIC=1 npm start` on Linux. Open loopback or HTTPS, choose a language and start **Voice conversation**. Confirm no microphone prompt occurs before consent. Try browser recognition and, where available, separately consent to direct upload. Say a short reply, review the proposal and confirm. Check interruption, language switching, replay, end voice, denied permission and tab visibility. Repeat on a phone and with background noise. Browser recognition may use a vendor service. Direct upload sends audio to the demo server. Use fictional details and record observed results separately.

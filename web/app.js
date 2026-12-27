@@ -251,7 +251,7 @@ function customer() {
   if (location.pathname === '/chat' || location.pathname === '/review/chat') $('nav').hidden = true
   const post = (path, b, h, signal) =>
     api('customer' + (path ? '/' + path : ''), b, { 'x-session': token, ...h }, signal)
-  const voice = callUI({ current: () => state, post, show, notify })
+  const voice = callUI({ current: () => state, post, show, notify, send: (text) => send(text, true) })
   function chip(label, value, period) {
     const b = el('button', label, 'outline')
     if (period) {
@@ -264,7 +264,7 @@ function customer() {
   function show(s) {
     if (!token || finishing || s.version < state?.version) return
     if (state && (s.version !== state.version || s.lang !== state.lang) && voice.active())
-      voice.interrupt()
+      voice.interrupt(false)
     const update =
       state?.version !== s.version ||
       state?.messages.length !== s.messages.length ||
@@ -288,6 +288,7 @@ function customer() {
     if (update) bubbles($('messages'), s.messages, false)
     if ((s.stopped || ['human', 'review'].includes(s.phase)) && voice.active()) voice.hangup(false)
     $('call').hidden = ended || s.phase !== 'open'
+    $('voiceHint').hidden = ended || s.phase !== 'open' || !(s.demo || s.practiceVoice) || voice.active()
     $('incoming').hidden = !s.ringing || voice.active()
     $('send').hidden = ended
     $('stop').hidden = s.stopped
@@ -326,11 +327,11 @@ function customer() {
       notify('Session unavailable. Ask the desk for a fresh link.')
     }
   }
-  async function send(text) {
+  async function send(text, spoken = false) {
     if (!text || !state || (busy && text !== 'STOP')) return
     const ticket = ++turn
     busy = true
-    voice.interrupt()
+    voice.interrupt(!spoken)
     const id = crypto.randomUUID()
     $('send').querySelector('button').disabled = true
     try {

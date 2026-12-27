@@ -88,6 +88,9 @@ def main():
         status.filter(has_text='Ready').wait_for()
         if page.evaluate("typeof window.__playMic !== 'undefined'") or uploads:
             raise AssertionError('Microphone opened before consent')
+        settings = page.locator('#voiceOptions summary')
+        if settings.is_visible():
+            settings.click()
         if page.locator('#inputChoice').is_visible():
             page.locator('#voiceInput').select_option('upload')
         page.locator('#consent').click()

@@ -117,23 +117,26 @@
             <small id="subtitle"></small>
           </div>
           <div class="stretch"></div>
-          <button class="outline" id="call">Voice conversation</button
+          <button class="outline" id="call">Voice chat</button
           ><button class="quiet" id="exit">Exit</button>
         </div>
-        <p id="voiceHint" class="hint" hidden>Voice uses your microphone only after you agree. Browser recognition and some browser voices may send audio or readout text to your browser provider.</p>
+        <p id="voiceHint" class="hint" hidden>Voice is optional. You choose when to enable your microphone.</p>
         <div id="incoming" hidden>
           <strong>Voice conversation invitation</strong> <button id="answer">Answer</button>
           <button id="decline" class="quiet">Decline</button>
         </div>
         <div id="messages" role="log" aria-live="polite"></div>
         <div id="voice" hidden>
-          <div class="row wrap">
-            <strong id="status" role="status"></strong><button class="quiet" id="replay">Replay</button
-            ><button class="quiet" id="interrupt">Interrupt</button><button id="hangup">End voice</button>
+          <div class="voice-controls">
+            <strong id="status" role="status"></strong>
+            <button class="quiet" id="replay">Replay</button>
+            <button class="quiet" id="interrupt">Interrupt</button>
+            <button id="hangup">End voice</button>
           </div>
-          <p id="disclosure"></p>
-          <p id="voicePrivacy"></p>
-          <label class="voice-language" for="voiceLanguage">Voice language
+          <details id="voiceOptions">
+            <summary>Voice settings</summary>
+            <div class="voice-options">
+          <label class="voice-language" for="voiceLanguage">Language
             <select id="voiceLanguage">
               <option value="en">English</option>
               <option value="hi">हिन्दी</option>
@@ -141,14 +144,18 @@
               <option value="ta">தமிழ்</option>
             </select>
           </label>
-          <label class="voice-language" id="inputChoice" hidden>Microphone processing
+          <label class="voice-language" id="inputChoice" hidden>Microphone
             <select id="voiceInput">
               <option value="browser">Browser recognition</option>
               <option value="upload">Direct audio upload</option>
             </select>
           </label>
-          <div class="row wrap">
-            <button id="consent" hidden>I agree · Enable microphone</button
+            </div>
+            <p id="voicePrivacy"></p>
+          </details>
+          <div class="voice-permission">
+            <p id="disclosure"></p>
+            <button id="consent" hidden>Agree &amp; enable mic</button
             ><button id="mic" hidden>Resume listening</button><button id="finish" hidden>Finish</button>
           </div>
         </div>

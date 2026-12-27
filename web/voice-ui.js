@@ -19,11 +19,14 @@ export function callUI({ current, post, show, notify, send }) {
     $('finish').hidden = !listening || !canListen()
     $('consent').hidden = consent || !canListen()
     if ($('inputChoice')) $('inputChoice').hidden = !(Recognition && synthetic() && current()?.audio)
-    $('disclosure').hidden = completed()
+    $('disclosure').hidden = completed() || consent
+    if ($('voiceOptions')) $('voiceOptions').hidden = completed()
     if ($('voicePrivacy')) $('voicePrivacy').hidden = completed() || (!canListen() && !synthetic())
   }
   function status(text) {
     $('status').textContent = text
+    $('interrupt').hidden = /^(Ready|Complete|Paused|.*unavailable|Input method)/.test(text)
+    $('replay').hidden = text.startsWith('Speaking')
     ui()
   }
   function cleanup(release = false) {
@@ -82,6 +85,7 @@ export function callUI({ current, post, show, notify, send }) {
     audioContext?.close().catch(() => {})
     audioContext = null
     $('voice').hidden = true
+    if ($('voiceOptions')) $('voiceOptions').open = false
     $('call').hidden = current()?.phase !== 'open' || current()?.stopped
     if ($('voiceHint')) $('voiceHint').hidden = !synthetic() || current()?.phase !== 'open'
     if (sync) post('hangup', {}).then(show).catch(notify)
@@ -202,15 +206,15 @@ export function callUI({ current, post, show, notify, send }) {
   function disclose() {
     const s = current()
     if ($('voiceInput')) $('voiceInput').value = useUpload ? 'upload' : 'browser'
-    const provider = s.audioProvider === 'local' ? 'this demo server for Whisper transcription or offline Hindi recognition with Vosk' : 'Cloudflare Whisper'
+    const provider = s.audioProvider === 'local' ? 'this demo server for Whisper transcription or Hindi recognition with Vosk' : 'Cloudflare Whisper'
     $('disclosure').textContent = browserRecognition()
-      ? 'Enable hands-free listening for this conversation. Your browser may send microphone audio to its speech recognition provider.'
+      ? 'Your browser may send microphone audio to its speech provider.'
       : s.audio
-        ? 'Enable microphone uploads for this conversation. Short recordings go to ' + provider + ' as unmasked audio. ' +
+        ? 'Raw audio goes to ' + provider + '. ' +
           (s.audioProvider === 'local' ? 'The server deletes each clip after processing.' : 'This app does not retain audio.')
         : 'Voice readout only. Microphone uploads are off. Type or tap your replies.'
     if ($('voicePrivacy')) $('voicePrivacy').textContent = browserRecognition()
-      ? 'Browser recognition is handled by your browser provider. Speech output may also use a browser voice provider. End voice to stop listening.'
+      ? 'Your browser may process speech and readout text remotely. End voice stops listening.'
       : s.audio ? (s.audioProvider === 'local' && Recognition && synthetic()
         ? 'Review the day and time before confirming. Tap STOP to opt out, or End voice to stop listening.'
         : 'Tap STOP to opt out, or End voice to stop listening.') : synthetic() ? 'Speech output may use a browser voice provider.' : ''
@@ -426,6 +430,7 @@ export function callUI({ current, post, show, notify, send }) {
   $('consent').onclick = () => {
     if (!canListen()) return
     consent = true
+    if ($('voiceOptions')) $('voiceOptions').open = false
     ui()
     if (!playing && !source && !audio && !pending) void listen()
   }

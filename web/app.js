@@ -252,14 +252,39 @@ function customer() {
   const post = (path, b, h, signal) =>
     api('customer' + (path ? '/' + path : ''), b, { 'x-session': token, ...h }, signal)
   const voice = callUI({ current: () => state, post, show, notify, send: (text, uncertain) => send(text, true, uncertain) })
-  function chip(label, value, period) {
+  function chip(label, value, dateLabel) {
     const b = el('button', label, 'outline')
-    if (period) {
-      b.append(el('span', period, 'period'))
-      b.setAttribute('aria-label', label + ' · ' + period)
-    }
+    if (dateLabel) b.setAttribute('aria-label', dateLabel + ' · ' + label)
     b.onclick = () => send(value || label)
     $('choices').append(b)
+  }
+  let selectedDate
+  function scheduleChoices(s, l) {
+    const dates = [...new Set(s.windows.map(w => w.date))]
+    if (!dates.length) return
+    const choice = el('select')
+    choice.setAttribute('aria-label', ['Delivery date', 'डिलीवरी की तारीख', 'Delivery date', 'விநியோக தேதி'][l])
+    for (const date of dates) {
+      const day = new Date(date).toLocaleDateString(['en-IN', 'hi-IN', 'en-IN', 'ta-IN'][l],
+        { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })
+      choice.add(new Option(day, date))
+    }
+    choice.value = dates.includes(selectedDate) ? selectedDate : dates[0]
+    $('choices').append(choice)
+    function periods() {
+      selectedDate = choice.value
+      $('choices').querySelectorAll('button').forEach(b => b.remove())
+      for (const w of s.windows.filter(w => w.date === selectedDate)) {
+        const name = {
+          morning: ['Morning', 'सुबह', 'Subah', 'காலை'],
+          afternoon: ['Afternoon', 'दोपहर', 'Dopahar', 'மதியம்'],
+          evening: ['Evening', 'शाम', 'Shaam', 'மாலை'],
+        }[w.slot][l]
+        chip(name, w.date + ' ' + name, choice.selectedOptions[0].text)
+      }
+    }
+    choice.onchange = periods
+    periods()
   }
   function show(s) {
     if (!token || finishing || s.version < state?.version) return
@@ -287,7 +312,7 @@ function customer() {
       (s.stopped ? 'Opted out' : s.phase)
     if (update) bubbles($('messages'), s.messages, false)
     if ((s.stopped || ['human', 'review'].includes(s.phase)) && voice.active()) voice.hangup(false)
-    $('call').hidden = ended || s.phase !== 'open'
+    $('call').hidden = voice.active() || ended || s.phase !== 'open'
     $('voiceHint').hidden = ended || s.phase !== 'open' || !(s.demo || s.practiceVoice) || voice.active()
     $('incoming').hidden = !s.ringing || voice.active()
     $('send').hidden = ended
@@ -302,20 +327,7 @@ function customer() {
     if (s.proposal) {
       chip(['Yes', 'हाँ', 'Haan', 'ஆம்'][l])
       chip(['No', 'नहीं', 'Nahi', 'இல்லை'][l])
-    } else
-      for (const w of s.windows) {
-        const name = {
-          morning: ['Morning', 'सुबह', 'Subah', 'காலை'],
-          afternoon: ['Afternoon', 'दोपहर', 'Dopahar', 'மதியம்'],
-          evening: ['Evening', 'शाम', 'Shaam', 'மாலை'],
-        }[w.slot][l]
-        const day = new Date(w.date).toLocaleDateString(['en-IN', 'hi-IN', 'en-IN', 'ta-IN'][l], {
-          day: 'numeric',
-          month: 'short',
-          timeZone: 'UTC',
-        })
-        chip(day, w.date + ' ' + name, name)
-      }
+    } else scheduleChoices(s, l)
   }
   async function sync() {
     if (busy || !token || finishing) return

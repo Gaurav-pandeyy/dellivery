@@ -2,7 +2,7 @@
 
 A failed cash-on-delivery attempt opens a conversation in English, Hindi, Hinglish or Tamil. A customer can correct the issue, review the proposed change, and confirm it. The rule-based agent checks the carrier receipt or reads the shipment back before reporting success. Browser voice conversations are available for synthetic practice when microphone processing is enabled. Private transcription and model review remain gated.
 
-[Try the operations demo](https://dellivery-ndr-recovery-uw3a.onrender.com/review) · [Practice chat](https://dellivery-ndr-recovery-uw3a.onrender.com/) · [Operator sign-in](https://dellivery-ndr-recovery-uw3a.onrender.com/ops) · [Health](https://dellivery-ndr-recovery-uw3a.onrender.com/api/health)
+[Try the operations demo](https://dellivery-ndr-recovery-uw3a.onrender.com/review) · [Practice chat](https://dellivery-ndr-recovery-uw3a.onrender.com/) · [Health](https://dellivery-ndr-recovery-uw3a.onrender.com/api/health)
 
 [Discovery](docs/discovery.md) · [Architecture and gap audit](docs/architecture.md) · [Evaluation results](docs/testing.md) · [Walkthrough and incident response](docs/walkthrough.md)
 
@@ -23,7 +23,7 @@ npm test
 npm start
 ```
 
-Open the [operations demo](http://127.0.0.1:3000/review), [practice chat](http://127.0.0.1:3000/) or [operator inbox](http://127.0.0.1:3000/ops). Local defaults use loopback, 15 synthetic examples and in-memory state. Use fictional information.
+Open the [operations demo](http://127.0.0.1:3000/review) or [practice chat](http://127.0.0.1:3000/). Local defaults use loopback, 15 synthetic examples and in-memory state. Use fictional information.
 
 1. Filter the desk for Unreachable. Choose **Open customer chat** and then **Launch secure chat in a new tab**. Leave both tabs open.
 2. Request a valid window. Try “Kal shaam delivery kar do” if tomorrow is not Sunday. Check the date, period and reference to the current address before replying “Haan”. Inspect the timeline. Use **Simulate delivery** to count a rescue in local mode.
@@ -68,7 +68,7 @@ An empty messages array means silence. A busy turn may return 409. After a trans
 
 [Render configuration](render.yaml) · [Deploy another preview](https://render.com/deploy?repo=https://github.com/Gaurav-pandeyy/dellivery) · [Render Free limits](https://render.com/docs/free)
 
-The free preview runs tests during build and generates separate random credentials. For the private inbox at `/ops`, use username **ops** with the generated OPS_PASSWORD from the service's Environment settings. Never publish these values. The preview has synthetic desk data and a separate evaluator. It can sleep, restart and lose local state. Keep it active during a walkthrough. The blueprint disables automatic deployments. Deploy a tested commit intentionally. Check the commit in Render and compare it with the `X-Release-Commit` header from `GET /api/health` when Render supplies a Git SHA. The health body alone only checks liveness.
+The free preview runs tests during build and generates separate random credentials. Reviewers should use `/review` without credentials. The separate private inbox at `/ops` is reserved for authorized deployment administrators; it uses username **ops** and the generated OPS_PASSWORD from the service’s Environment settings. Never publish these values. The preview has synthetic desk data and a separate evaluator. It can sleep, restart and lose local state. Keep it active during a walkthrough. The blueprint disables automatic deployments. Deploy a tested commit intentionally. Check the commit in Render and compare it with the `X-Release-Commit` header from `GET /api/health` when Render supplies a Git SHA. The health body alone only checks liveness.
 
 For a private sandbox run, copy .env.example to .env. Configure independent random secrets of at least 32 characters for STATE_SECRET, EVAL_SECRET and OPS_PASSWORD. Configure TLS, redacted proxy logs, request limits and one Node process per tenant. Use HOST=0.0.0.0 behind a reverse proxy and set DB_FILE on a protected persistent volume. A Dockerfile is included. Do not put secrets into the image.
 

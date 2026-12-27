@@ -4,11 +4,18 @@ export function callUI({ current, post, show, notify }) {
   let consent = false, stream, captureContext, listening = false, recordId
   const playback = (id, status) => { if (id) post('playback', { id, status }).catch(() => {}) }
   const synth = window.speechSynthesis
-  const status = (text) => ($('status').textContent = text)
+  const status = (text) => {
+    $('status').textContent = text
+    ui()
+  }
+  const completed = () => current()?.phase === 'closed'
+  const readyStatus = () => completed() ? 'Complete · Replay or hang up' : 'Ready · Type or tap a reply'
   function ui() {
-    $('mic').hidden = !consent || listening || !current()?.audio
-    $('finish').hidden = !listening
-    $('consent').hidden = consent || !current()?.audio
+    const canListen = current()?.phase === 'open' && !current()?.stopped && current()?.audio
+    $('mic').hidden = !consent || listening || !canListen
+    $('finish').hidden = !listening || !canListen
+    $('consent').hidden = consent || !canListen
+    $('disclosure').hidden = completed()
   }
   function cleanup() {
     clearTimeout(timer)
@@ -43,7 +50,7 @@ export function callUI({ current, post, show, notify }) {
     if (recordId) playback(recordId, 'interrupted')
     recordId = null
     cleanup()
-    if (active) status('Paused · Type or tap a reply')
+    if (active) status(completed() ? readyStatus() : 'Paused · Type or tap a reply')
   }
   function hangup(sync = true) {
     interrupt()
@@ -65,7 +72,7 @@ export function callUI({ current, post, show, notify }) {
     if (!safe(s)) {
       recordId = null
       playback(id, 'unavailable')
-      status('Readout unavailable · Continue by text')
+      status(completed() ? 'Readout unavailable · Replay or hang up' : 'Readout unavailable · Continue by text')
       return
     }
     // Older local-only callers may supply plain text. Server states explicitly supply
@@ -75,7 +82,7 @@ export function callUI({ current, post, show, notify }) {
     if (!speech) {
       recordId = null
       playback(id, 'unavailable')
-      status('Readout unavailable · Continue by text')
+      status(completed() ? 'Readout unavailable · Replay or hang up' : 'Readout unavailable · Continue by text')
       return
     }
     const locale = { en: 'en-IN', hi: 'hi-IN', hinglish: 'hi-IN', ta: 'ta-IN' }[s.lang]
@@ -86,7 +93,7 @@ export function callUI({ current, post, show, notify }) {
       recordId = null
       playback(id, 'played')
       cleanup()
-      status('Ready · Type or tap a reply')
+      status(readyStatus())
       if (consent && current()?.phase === 'open' && current()?.audio) void listen()
     }
     const fail = () => {
@@ -94,7 +101,7 @@ export function callUI({ current, post, show, notify }) {
       recordId = null
       playback(id, 'unavailable')
       cleanup()
-      status('Voice unavailable · Continue by text')
+      status(completed() ? 'Voice unavailable · Replay or hang up' : 'Voice unavailable · Continue by text')
     }
     async function fallback() {
       if (!valid()) return

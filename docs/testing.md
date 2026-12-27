@@ -47,3 +47,7 @@ Before a real pilot, check the courier run sheet for duplicates, verify STOP pro
 ## Voice checks
 
 Run `npm run voice:check` for isolated local checks. Run `npm run voice:check -- --hosted` against the public synthetic demo without TMS access. The checks verify WAV payloads and language switching. Mock transcription HTTP tests exercise the ASR integration with simulated responses. They do not measure actual speech recognition accuracy. WAV checks exercise actual synthetic speech output.
+
+Release check · 27 Dec 2026
+
+The hosted voice check passed for English, Hindi, Hinglish and Tamil, with distinct non-silent openings and approved proposal and final WAV clips. In Chrome, English playback was interrupted and replayed. The 28 Dec evening slot survived switches through Hindi, Hinglish and Tamil. Tamil confirmation and playback completed before hang-up. Microphone transcription was tested with mocked provider data only.

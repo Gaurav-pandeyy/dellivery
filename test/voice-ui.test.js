@@ -127,3 +127,27 @@ test('unsafe or empty readout never invokes speech or fallback; native error fal
     assert.equal(f.sources[0].started, true)
   } finally { f.close() }
 })
+
+test('completed calls retain replay without prompting for replies or microphone', async () => {
+  const s = state('ta', 'நன்றி')
+  s.phase = 'closed'
+  s.audio = true
+  const f = setup(s)
+  try {
+    f.nodes.call.onclick()
+    assert.equal(f.nodes.disclosure.hidden, true)
+    for (const name of ['mic', 'finish', 'consent']) assert.equal(f.nodes[name].hidden, true)
+    f.spoken[0].onend()
+    assert.match(f.nodes.status.textContent, /Complete.*Replay or hang up/)
+    f.nodes.replay.onclick()
+    assert.equal(f.spoken.length, 2)
+    f.nodes.interrupt.onclick()
+    assert.match(f.nodes.status.textContent, /Complete.*Replay or hang up/)
+    f.voices.length = 0
+    f.nodes.replay.onclick()
+    await tick()
+    assert.equal(f.sources[0].started, true)
+    f.sources[0].onended()
+    assert.match(f.nodes.status.textContent, /Complete.*Replay or hang up/)
+  } finally { f.close() }
+})

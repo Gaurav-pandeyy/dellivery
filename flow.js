@@ -13,6 +13,7 @@ import {
   offered,
 } from './language.js'
 import { describe, say } from './copy.js'
+import { deliveryText, languageOnly, stripLanguage, supportOnly, actionIntent, addressText, addressRequest } from './scope.js'
 
 export function trace(s, event, at = Date.now()) {
   s.events ??= []
@@ -185,12 +186,13 @@ export async function turn(s, text, io, opts = {}) {
     trace(s, 'Clarification requested')
     return say(s, key)
   }
-  const lang = language(t, s.lang)
-  if (lang.unsupported || !policy(s).languages.includes(lang.lang) || opts.uncertain)
-    return clarify('help')
-  if (lang.explicit) s.preferred = lang.lang
-  s.lang = s.preferred || lang.lang
-  if (blocked(t)) return clarify('redirect')
+  const redirect = () => {
+    clear(s)
+    s.verified = 'clarify'
+    if (s.inflight) s.phase = 'review'
+    trace(s, 'Out-of-scope reply redirected')
+    return say(s, 'redirect')
+  }
   if (abuse(t)) {
     s.phase = 'closed'
     s.verified = 'close'
@@ -198,8 +200,39 @@ export async function turn(s, text, io, opts = {}) {
     trace(s, 'Abusive conversation closed')
     return say(s, 'closed')
   }
-  if (commercial(t)) return clarify('commercial')
-  if (/\b(?:support|human|agent|operator|helpdesk)\b|सहायता|इंसान|உதவி|மனிதர்/u.test(t)) {
+  if (blocked(t)) return redirect()
+  const lang = language(t, s.lang)
+  const selector = lang.explicit && languageOnly(t)
+  const content = stripLanguage(t)
+  const confirmed = yes(t)
+  const declined = no(t)
+  const support = supportOnly(t)
+  const commercialRequest = commercial(t)
+  const addressSignal = /\b\d{5,7}\b|\b(?:address|pincode|landmark)\b|पता|पिनकोड|முகவரி|பின்கோடு/u.test(t)
+  const addressChange = addressRequest(t)
+  const addressData = (addressSignal || Boolean(s.draft)) && addressText(text.toLowerCase(), s.draft)
+  const supported = selector || confirmed || declined || support || addressChange || addressData || deliveryText(content)
+  if (!supported) return redirect()
+  if (s.inflight) {
+    // Only a standalone confirmation can retry a previously authorized write.
+    // Other turns leave the evidence intact for operations to reconcile.
+    if (!confirmed || /[?？]/.test(text) || opts.uncertain) {
+      clear(s)
+      s.phase = 'review'
+      return say(s, 'verify')
+    }
+    return apply(s, s.inflight, io)
+  }
+  if (lang.unsupported || !policy(s).languages.includes(lang.lang) || opts.uncertain)
+    return clarify('help')
+  const intent = actionIntent(content)
+  const timing = schedule(content, now)
+  if (!selector && !confirmed && !declined && !support && !addressData && !addressChange && !commercialRequest &&
+      !intent.disputed && !intent.refuse && !intent.pay && !timing.date && !timing.slot) return redirect()
+  if (lang.explicit) s.preferred = lang.lang
+  s.lang = s.preferred || lang.lang
+  if (commercialRequest) return clarify('commercial')
+  if (support) {
     clear(s)
     if (s.demo) return clarify('help')
     s.phase = 'review'
@@ -207,38 +240,17 @@ export async function turn(s, text, io, opts = {}) {
     return say(s, 'review')
   }
   if (s.plan && s.plan.until <= now) clear(s)
-  if (s.inflight) {
-    // A failed response does not authorize a new action. A matching confirmation
-    // may retry the same idempotency key. Other input can only reconcile.
-    if ((!yes(t) || /[?？]/.test(text)) && !matches(s.inflight, await io.read())) {
-      clear(s)
-      s.phase = 'review'
-      return say(s, 'verify')
-    }
-    return apply(s, s.inflight, io)
-  }
-  if (yes(t) && !/[?？]/.test(text)) {
+  if (confirmed && !/[?？]/.test(text)) {
     if (!s.plan || opts.stale) return clarify()
     s.verified = s.plan.tool
     trace(s, 'Customer confirmed • ' + s.plan.tool)
     return apply(s, s.plan, io)
   }
-  if (no(t)) return clarify()
-  const choice = schedule(t, now)
+  if (declined) return clarify()
+  const choice = timing
   const hasTime = Boolean(choice.slot || choice.date)
-  const disputed =
-    /never ordered|did(?:n.t| not) order|not my order|order (?:hi )?nahi kiya|ऑर्डर नहीं किया|ஆர்டர் செய்யவில்லை/u.test(
-      t,
-    )
-  const refuse =
-    /\b(?:cancel|return|refuse|wapas|vapas|don.t want (?:it|this|the parcel)|nahi chahiye)\b|वापस|रद्द|नहीं चाहिए|ரத்து|திருப்பி|பார்சல் வேண்டாம்/u.test(
-      t,
-    )
-  const pay =
-    /\b(?:prepaid|payment link|pay online|upi|online pay|pay now)\b|ऑनलाइन|प्रीपेड|भुगतान लिंक|ஆன்லைனில்|முன்பணம்/u.test(
-      t,
-    )
-  const isAddress = /\b\d{5,7}\b|\b(?:address|pincode|landmark)\b|पता|पिनकोड|முகவரி|பின்கோடு/u.test(t)
+  const { disputed, refuse, pay } = intent
+  const isAddress = addressSignal || addressChange
   const propose = (p) => {
     if (!policy(s).actions.includes(p.tool) || (s.demo && p.tool !== 'reattempt')) return clarify('help')
     clear(s)
@@ -247,22 +259,9 @@ export async function turn(s, text, io, opts = {}) {
     trace(s, 'Confirmation requested • ' + p.tool)
     return describe(s, s.plan)
   }
+  if (hasTime && !disputed && !refuse && !pay && /\b(?:cancel|return|refuse|prepaid|upi|payment|pay)\b|रद्द|प्रीपेड|திருப்பி|ரத்து/u.test(content)) return redirect()
   if ([hasTime, disputed || refuse, pay, isAddress].filter(Boolean).length > 1) return clarify()
-  if (
-    lang.explicit &&
-    !hasTime &&
-    !disputed &&
-    !refuse &&
-    !pay &&
-    !isAddress &&
-    /^(?:please |in |speak |reply |talk |change to |switch to |use |only |now |english|hindi|tamil|hinglish|हिंदी|தமிழ்|தமிழில்|[ ,])+$/u.test(
-      t,
-    )
-  ) {
-    return s.plan ? describe(s, s.plan) : prompt(s)
-  }
-  if (/\b(?:cricket|movie|score|recommend|match|weather|joke)\b|मैच|மேட்ச்/u.test(t))
-    return clarify('redirect') + ' ' + prompt(s)
+  if (selector) return s.plan ? describe(s, s.plan) : prompt(s)
   if (hasTime && choice.conflict) return clarify()
   if (disputed) {
     const q = propose(rto())
@@ -300,7 +299,7 @@ export async function turn(s, text, io, opts = {}) {
     }
     return propose({ tool: 'address', body: data })
   }
-  if (!hasTime) return clarify('redirect') + ' ' + prompt(s)
+  if (!hasTime) return redirect()
   if (s.step === 'address') return clarify('address')
   const prev = s.partial?.until > now ? s.partial : {}
   const date = choice.date || prev.date,

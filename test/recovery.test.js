@@ -191,8 +191,10 @@ test('strict drafting rejects conflicts, extra prose, nested fences and duplicat
       d,
     )
   await send('Anita tomorrow evening')
+  assert.equal(prompt, undefined)
+  await send('tomorrow evening')
+  assert.ok(prompt)
   await send('yes')
-  assert.ok(!prompt.includes('anita'))
   assert.ok(!s.plan)
   assert.deepEqual(writes, [])
   assert.doesNotMatch(

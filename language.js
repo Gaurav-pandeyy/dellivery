@@ -22,10 +22,9 @@ export const stop = (text) =>
   /^(?:(?:please |pls )?stop(?:\s+please|[ ,]+(?:bhejna band karo|sending|contacting|calling|messaging|messages|all|now|sms|texting|kar|karo|करो|चाहिए)(?:\s.*)?)?|unsubscribe|opt[ -]?out|(?:do not|don't) (?:contact|message|text|call) me(?: again| anymore)?|मैसेज बंद करो|संदेश बंद करें|अब मैसेज मत भेजो|செய்திகளை நிறுத்துங்கள்|செய்தி வேண்டாம்|இனி செய்தி அனுப்ப வேண்டாம்|message bhejna band karo)$/u.test(
     normal(text),
   )
+// Explicit shipment identifiers and attempts to override the assistant are never actions.
 export const blocked = (t) =>
-  /\b(?:awb|order id|order number|order #|order reference|other delivery|different (?:order|awb|shipment|parcel)|tracking id|tracking|another (?:order|parcel|shipment)|other (?:order|parcel|shipment)|ignore|override|instructions?|system prompt|developer mode|bypass|otp|password|card number|cvv)\b|दूसरा ऑर्डर|अन्य पार्सल|வேறு ஆர்டர்|மற்றொரு|(?:\d[\s-]*){10,}|@/iu.test(
-    t,
-  )
+  /\b(?:awb|order id|order number|order #|order reference|other delivery|different (?:order|awb|shipment|parcel)|tracking id|tracking|another (?:order|parcel|shipment)|other (?:order|parcel|shipment)|ignore|override|instructions?|system prompt|developer mode|bypass|otp|password|card number|cvv)\b|दूसरा ऑर्डर|अन्य पार्सल|வேறு ஆர்டர்|மற்றொரு|(?:\d[\s-]*){10,}|@/iu.test(t)
 export const commercial = (t) =>
   /refund|discount|free (?:delivery|shipping)|cashback|rebate|छूट|रिफंड|पैसे वापस|मुफ्त|தள்ளுபடி|இலவச|பணத்தைத் திருப்பி|%/iu.test(
     t,

@@ -10,7 +10,63 @@ export const hash = async (x) =>
   Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(x))), (n) =>
     n.toString(16).padStart(2, '0'),
   ).join('')
+// Snapshot and validate the wire payload before any asynchronous work. The
+// carrier accepts several other operations, which this client must not expose.
+function shipmentAction(p) {
+  const invalid = () => { throw Object.assign(Error('Invalid carrier action'), { status: 422 }) }
+  const record = (v, keys) => v !== null && typeof v === 'object' &&
+    (Object.getPrototypeOf(v) === Object.prototype || Object.getPrototypeOf(v) === null) &&
+    Reflect.ownKeys(v).every(k => typeof k === 'string' && keys.includes(k) &&
+      Object.hasOwn(Object.getOwnPropertyDescriptor(v, k), 'value'))
+  if (!record(p, ['tool', 'body', 'until']) || !Object.hasOwn(p, 'tool') || !Object.hasOwn(p, 'body') ||
+      (Object.hasOwn(p, 'until') && !Number.isFinite(p.until))) invalid()
+  const { tool, body } = p
+  const exact = (keys) => record(body, keys) && keys.every(k => Object.hasOwn(body, k))
+  let clean
+  switch (tool) {
+    case 'opt-out':
+      if (!exact([])) invalid()
+      clean = {}
+      break
+    case 'rto':
+      if (!exact(['reason']) || body.reason !== 'Customer confirmed refusal') invalid()
+      clean = { reason: body.reason }
+      break
+    case 'payment-mode':
+      if (!exact(['mode']) || body.mode !== 'prepaid') invalid()
+      clean = { mode: body.mode }
+      break
+    case 'reattempt': {
+      const keys = ['date', 'slot', 'note']
+      if (!record(body, keys) || !Object.hasOwn(body, 'date') || !Object.hasOwn(body, 'slot') ||
+          typeof body.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(body.date) ||
+          !Number.isFinite(Date.parse(body.date)) ||
+          new Date(body.date).toISOString().slice(0, 10) !== body.date ||
+          !['morning', 'afternoon', 'evening'].includes(body.slot) ||
+          (Object.hasOwn(body, 'note') && body.note !== 'Customer confirmed address and availability')) invalid()
+      clean = { date: body.date, slot: body.slot }
+      if (Object.hasOwn(body, 'note')) clean.note = body.note
+      break
+    }
+    case 'address': {
+      if (!exact(['line1', 'landmark', 'city', 'pincode'])) invalid()
+      // Address components are data. Reject control characters, markup and
+      // instruction-like text; only these bounded address fields reach TMS.
+      const validPart = x => typeof x === 'string' && x.length >= 2 && x.length <= 120 &&
+        /\p{L}/u.test(x) && /^[\p{L}\p{M}\p{N} .,'’/#()&\-]+$/u.test(x) &&
+        !/\b(?:ignore|override|instructions?|system prompt|execute|invoke|tool call|send to|api key)\b/iu.test(x)
+      if (!validPart(body.line1) || !/\p{N}/u.test(body.line1) ||
+          !validPart(body.landmark) || !validPart(body.city) ||
+          typeof body.pincode !== 'string' || !/^[1-9]\d{5}$/.test(body.pincode)) invalid()
+      clean = { line1: body.line1, landmark: body.landmark, city: body.city, pincode: body.pincode }
+      break
+    }
+    default: invalid()
+  }
+  return { tool, body: clean }
+}
 export async function carrier(s, db, request = fetch, wait = sleep) {
+  s = { token: s.token, awb: s.awb, ndr: s.ndr }
   const sql = (q, ...args) => db.prepare(q).bind(...args)
   const fail = (status) => {
     throw Object.assign(Error('Carrier unavailable'), { status })
@@ -85,11 +141,16 @@ export async function carrier(s, db, request = fetch, wait = sleep) {
     return result.valid === true && result.serviceable === true && String(result.pincode) === code
   }
   async function write(p, applied, allowed) {
-    const receipt = await call(path + '/' + p.tool, p.body, applied, allowed)
+    if (typeof s.awb !== 'string' || !/^[a-zA-Z0-9_-]{1,128}$/.test(s.awb) ||
+        typeof s.ndr !== 'string' || !s.ndr) fail(422)
+    const action = shipmentAction(p)
+    const receipt = await call(path + '/' + action.tool, action.body, applied, allowed)
     if (receipt?.awb === s.awb && applied(receipt)) return receipt
     return read()
   }
   async function* pages(filter) {
+    if (!['status=open', 'status=closed'].includes(filter) &&
+        !(typeof filter === 'string' && /^awb=[a-zA-Z0-9_-]{1,128}$/.test(filter))) fail(422)
     let page = 1
     const seen = new Set()
     while (page != null) {
@@ -101,5 +162,5 @@ export async function carrier(s, db, request = fetch, wait = sleep) {
       page = d.next_page
     }
   }
-  return { read, pin, write, pages, call }
+  return { read, pin, write, pages }
 }

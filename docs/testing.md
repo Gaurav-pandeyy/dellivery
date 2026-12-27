@@ -13,6 +13,18 @@ node scripts/evaluate.js ../pack | diff -u docs/evaluation.json -
 
 The last command is an optional Unix check for an exact match with [the saved report](evaluation.json). The Node 24.24 run passed the test suite and both standalone checks. Coverage includes the HTTP contract, encrypted storage, stale confirmations, Sundays, takeover, opt-out during an outage, pagination, per-key limits, a restart between reminders, consent and provider budgets. A separate test fails the first POST before commit, loses the second response after commit and checks the same key was used twice.
 
+### Delivery-only guard checks
+
+From the repository root, with Node 24 and dependencies installed, run the focused offline checks.
+
+```sh
+node --test test/scope.test.js test/tool-boundary.test.js
+```
+
+The tests cover unrelated and disclosure requests, mixed instructions, localized redirects, clearing pending proposals and partial address or schedule drafts, and rejecting a later bare confirmation after distraction. They also exercise language switching, support, STOP suppression and preservation of an uncertain write for review. The carrier tests accept only the shipment-scoped POST paths `shipments/{awb}/reattempt`, `address`, `payment-mode`, `rto` and `opt-out` under the same shipment path. They reject extra fields, invalid values and selected instruction-like address text before a request is made.
+
+The optional model check is limited to a re-attempt draft. It masks input with a positive vocabulary filter and requires the returned fields to match the rule-generated candidate. It cannot authorize a write or supply a new tool. The focused tests use fake model replies, in-memory SQLite and mocked carrier HTTP responses. Address fields remain user-provided text and the text checks cannot detect every possible injection. These checks do not establish production model behavior, live carrier enforcement, cross-channel suppression or performance on unseen adversarial conversations.
+
 ## What 300/300 measures
 
 [The replay script](../scripts/evaluate.js) builds one synthetic COD shipment per sample from the supplied brand, city, reason and language. It submits the customer turns in order through the evaluation handlers with isolated credentials and a simulated TMS. It compares results with the gold label after each conversation. The clock is fixed at 09:30 IST on Tuesday 22 December 2026 so the next two days are eligible.

@@ -25,6 +25,31 @@ test('Whisper output provides an uncertainty signal and ignores special tokens',
   assert.throws(() => parseWhisper({}))
 })
 
+test('Whisper rejects loops and excludes punctuation from word confidence', () => {
+  const output = (text, tokens = []) => ({
+    result: { language: 'en' }, transcription: [{ text, tokens }],
+  })
+  assert.equal(parseWhisper(output('Tomorrow morning. Tomorrow morning.')), null)
+  assert.equal(parseWhisper(output('हाँ हाँ हाँ')), null)
+  assert.equal(parseWhisper(output('அம்மமமமமமம')), null)
+  assert.equal(parseWhisper(output('a'.repeat(401))), null)
+  assert.equal(parseWhisper(output(Array.from({ length: 61 }, (_, i) => 'word' + i).join(' '))), null)
+  const result = parseWhisper(output('Tomorrow evening please.', [
+    { id: 1, text: 'Tomorrow', p: 0.7 },
+    { id: 2, text: ' evening', p: 0.75 },
+    { id: 3, text: ' please', p: 0.75 },
+    { id: 4, text: '.', p: 0.31 },
+  ]))
+  assert.ok(Math.abs(result.confidence - 2.2 / 3) < 0.00001)
+  assert.equal(result.uncertain, false)
+  assert.equal(parseWhisper(output('Yes.', [
+    { id: 1, text: 'Yes', p: 0.6 }, { id: 2, text: '.', p: 0.99 },
+  ])).uncertain, true)
+  assert.equal(parseWhisper(output('नमस्ते', [
+    { id: 1, text: '\uFFFD', p: 0.7 },
+  ])).confidence, 0.7)
+})
+
 function wavToPcm16k(wav) {
   let rate, channels, bits
   for (let offset = 12; offset + 8 <= wav.length;) {

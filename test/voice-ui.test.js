@@ -266,3 +266,97 @@ test('direct upload is separately consented and resamples 48 kHz microphone capt
     else delete globalThis.navigator
   }
 })
+
+test('recognition Finish stops gracefully and accepts one final result; interrupt discards it', () => {
+  const instances = [], sent = []
+  class Recognition {
+    constructor() { instances.push(this) }
+    start() {}
+    stop() { this.stopped = true }
+    abort() { this.aborted = true }
+  }
+  const s = { ...state('en', 'Hello'), demo: true, audio: true }
+  const f = setup(s, { Recognition, send: async (text) => sent.push(text) })
+  const result = text => ({ resultIndex: 0, results: [Object.assign([{ transcript: text }], { isFinal: true })] })
+  try {
+    f.nodes.call.onclick()
+    f.spoken[0].onend()
+    f.nodes.consent.onclick()
+    const r = instances[0], late = r.onresult
+    f.nodes.finish.onclick()
+    assert.equal(r.stopped, true)
+    assert.equal(r.aborted, undefined)
+    assert.equal(f.nodes.finish.onclick, null)
+    assert.equal(f.nodes.finish.hidden, true)
+    r.onresult(result('yes'))
+    late(result('duplicate'))
+    assert.deepEqual(sent, ['yes'])
+    f.nodes.mic.onclick()
+    const next = instances[1], discarded = next.onresult
+    f.nodes.interrupt.onclick()
+    assert.equal(next.aborted, true)
+    discarded(result('discarded'))
+    assert.deepEqual(sent, ['yes'])
+    assert.equal(f.nodes.finish.onclick, null)
+  } finally { f.close() }
+})
+
+test('upload failure releases microphone and requires fresh consent', async () => {
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'navigator')
+  const track = { stopped: false, stop() { this.stopped = true } }, contexts = []
+  Object.defineProperty(globalThis, 'navigator', { configurable: true, value: {
+    mediaDevices: { async getUserMedia() { return { getTracks: () => [track] } } },
+  } })
+  class Context {
+    constructor() { this.sampleRate = 16000; this.state = 'running'; this.destination = {}; contexts.push(this) }
+    resume() { return Promise.resolve() }
+    close() { return Promise.resolve() }
+    createMediaStreamSource() { return { connect() {} } }
+    createScriptProcessor() { return this.processor = { connect() {} } }
+  }
+  const s = { ...state('en', 'Hello'), audio: true, audioProvider: 'local' }
+  const f = setup(s, { Context, post: async path => {
+    if (path === 'audio') throw Error('upload failed')
+    return new Blob(['wav'])
+  } })
+  try {
+    f.nodes.call.onclick()
+    f.spoken[0].onend()
+    f.nodes.consent.onclick()
+    await tick()
+    contexts.at(-1).processor.onaudioprocess({ inputBuffer: { getChannelData: () => new Float32Array(2048).fill(0.1) } })
+    await f.nodes.finish.onclick()
+    assert.equal(track.stopped, true)
+    assert.equal(f.nodes.consent.hidden, false)
+    assert.equal(f.nodes.finish.onclick, null)
+    assert.match(f.nodes.status.textContent, /Upload unavailable/)
+  } finally {
+    f.close()
+    if (previous) Object.defineProperty(globalThis, 'navigator', previous)
+    else delete globalThis.navigator
+  }
+})
+
+test('suspended playback context is resumed before decoding server speech', async () => {
+  let resumes = 0, decoded = false
+  class Context {
+    state = 'suspended'
+    destination = {}
+    resume() {
+      if (++resumes >= 2) this.state = 'running'
+      return Promise.resolve()
+    }
+    close() { return Promise.resolve() }
+    decodeAudioData() { decoded = true; return Promise.resolve({}) }
+    createBufferSource() { return { connect() {}, start() {}, stop() {} } }
+  }
+  const s = { ...state('en', 'Hello'), naturalVoice: true }
+  const f = setup(s, { Context })
+  try {
+    f.nodes.call.onclick()
+    await tick()
+    assert.equal(resumes, 2)
+    assert.equal(decoded, true)
+    assert.match(f.nodes.status.textContent, /Speaking/)
+  } finally { f.close() }
+})

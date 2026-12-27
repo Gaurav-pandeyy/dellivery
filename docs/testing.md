@@ -67,6 +67,10 @@ The hosted voice check passed for English, Hindi, Hinglish and Tamil, with disti
 
 ### Current voice validation
 
-The release check above records a historical run. For the new conversation flow, run `node --test test/voice-ui.test.js test/edge.test.js` for mocked lifecycle, consent, playback and upload coverage. After building local assets, run `npm run voice:check` for speech output checks. The automated checks do not establish live microphone accuracy.
+The release check above records a historical run. For the new conversation flow, run `node --test test/voice-ui.test.js test/edge.test.js test/demo-mic.test.js` for mocked lifecycle, consent, playback and upload coverage. After building local assets, run `LOCAL_ASR_TEST=1 npm test` to include the real Whisper decoder and `npm run voice:check` for speech output checks. The hosted check also requires neural clips and direct audio upload to be available.
+
+In a local Chromium check, a simulated microphone played a synthetic “Tomorrow evening, please” recording through the capture and upload path. The server transcribed it with Whisper and the browser displayed the evening proposal for confirmation. In a separate HTTP check, a second recording of “Yes, that works” completed the practice conversation. These checks used no physical microphone or carrier.
+
+The small upload model misheard several synthetic Hindi, Hinglish and Tamil turns. The larger quantized model also made errors and took longer. Try browser recognition first for these languages where available. Check the proposed slot before confirming. The multilingual playback test uses text replies and does not measure speech recognition accuracy.
 
 For a manual browser check, run `npm run voice:build` and `DEMO_MIC=1 npm start` on Linux. Open loopback or HTTPS, choose a language and start **Voice conversation**. Confirm no microphone prompt occurs before consent. Try browser recognition and, where available, separately consent to direct upload. Say a short reply, review the proposal and confirm. Check interruption, language switching, replay, end voice, denied permission and tab visibility. Repeat on a phone and with background noise. Browser recognition may use a vendor service. Direct upload sends audio to the demo server. Use fictional details and record observed results separately.

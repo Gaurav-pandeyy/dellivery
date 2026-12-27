@@ -72,6 +72,10 @@ function wav(bytes) {
   return createHash('sha256').update(data).digest('hex')
 }
 async function speech(token, state) {
+  if (args.includes('--hosted')) {
+    check(state.naturalVoice === true, state.lang + ' neural voice unavailable')
+    check(state.audio === true && state.audioProvider === 'local', state.lang + ' upload unavailable')
+  }
   const r = await request('/api/customer/speech', token, { version: state.version })
   check(/^audio\/wav(?:;|$)/i.test(r.headers.get('content-type') || ''), 'Expected audio/wav')
   return wav(Buffer.from(await r.arrayBuffer()))

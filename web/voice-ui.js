@@ -28,6 +28,7 @@ export function callUI({ current, post, show, notify, send }) {
   }
   function cleanup(release = false) {
     clearTimeout(timer)
+    $('finish').onclick = null
     waiting = null
     stream?.getTracks().forEach((t) => { t.enabled = false })
     listening = false
@@ -133,6 +134,10 @@ export function callUI({ current, post, show, notify, send }) {
         if (!valid()) return
         const bytes = await blob.arrayBuffer()
         if (!valid()) return
+        if (audioContext?.state === 'suspended') {
+          try { await audioContext.resume() } catch {}
+          if (!valid()) return
+        }
         if (audioContext?.state === 'running') {
           const buffer = await audioContext.decodeAudioData(bytes)
           if (!valid()) return
@@ -199,11 +204,14 @@ export function callUI({ current, post, show, notify, send }) {
     $('disclosure').textContent = browserRecognition()
       ? 'Enable hands-free listening for this conversation. Your browser may send microphone audio to its speech recognition provider.'
       : s.audio
-        ? 'Enable microphone uploads for this conversation. Short recordings go to ' + provider + ' as unmasked audio. No audio is saved here.'
+        ? 'Enable microphone uploads for this conversation. Short recordings go to ' + provider + ' as unmasked audio. ' +
+          (s.audioProvider === 'local' ? 'The server deletes each clip after processing.' : 'This app does not retain audio.')
         : 'Voice readout only. Microphone uploads are off. Type or tap your replies.'
     if ($('voicePrivacy')) $('voicePrivacy').textContent = browserRecognition()
       ? 'Browser recognition is handled by your browser provider. Speech output may also use a browser voice provider. End voice to stop listening.'
-      : s.audio ? 'End voice to stop listening.' : synthetic() ? 'Speech output may use a browser voice provider.' : ''
+      : s.audio ? (s.audioProvider === 'local' && Recognition && synthetic()
+        ? 'For Hindi, Hinglish or Tamil, try browser recognition first. End voice to stop listening.'
+        : 'End voice to stop listening.') : synthetic() ? 'Speech output may use a browser voice provider.' : ''
   }
   function answer() {
     active = true
@@ -274,6 +282,17 @@ export function callUI({ current, post, show, notify, send }) {
           status('Listening · Speak when ready')
           timer = setTimeout(() => { if (valid()) void listen() }, 350)
         }
+        $('finish').onclick = () => {
+          if (!valid() || recognition !== r) return
+          $('finish').onclick = null
+          status('Finishing recognition…')
+          $('finish').hidden = true
+          try { r.stop() } catch {
+            interrupt()
+            consent = false
+            status('Recognition unavailable · Please type')
+          }
+        }
         listening = true
         status('Listening · Speak when ready')
         r.start()
@@ -303,6 +322,11 @@ export function callUI({ current, post, show, notify, send }) {
       const Context = window.AudioContext || window.webkitAudioContext
       try { captureContext = new Context({ sampleRate: 16000 }) }
       catch { captureContext = new Context() }
+      if (captureContext.state === 'suspended') {
+        await captureContext.resume()
+        if (!valid()) return
+        if (captureContext?.state !== 'running') throw Error()
+      }
       const rate = captureContext.sampleRate
       if (!Number.isFinite(rate) || rate < 16000) throw Error()
       let phase = 0, sum = 0, count = 0
@@ -342,7 +366,11 @@ export function callUI({ current, post, show, notify, send }) {
           show(reply)
           speak(reply.messages.at(-1)?.text, id)
         } catch {
-          if (serial === generation) status('Voice unavailable · Please type')
+          if (serial === generation) {
+            consent = false
+            cleanup(true)
+            status('Upload unavailable · Enable microphone to retry or type')
+          }
         } finally { pcm.fill(0) }
       }
       $('finish').onclick = finish

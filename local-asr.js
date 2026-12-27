@@ -89,10 +89,31 @@ export function parseWhisper(result) {
   if (!Array.isArray(result?.transcription)) throw unavailable()
   const text = result.transcription.map((segment) => segment.text || '').join('').trim()
   if (!text || /^\s*\[(?:BLANK_AUDIO|Silence|Music|Blank audio)\]\s*$/i.test(text)) return null
+  // Whisper can loop with high token probabilities, especially on short clips.
+  // Bound output before examining repeated characters or adjacent word sequences.
+  if ([...text].length > 400 || /([\p{L}\p{M}\p{N}])\1{5,}/u.test(text)) return null
+  const words = text.toLocaleLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu) || []
+  if (words.length > 60) return null
+  for (let width = 1; width <= 8; width++) {
+    const repeats = width === 1 ? 3 : 2
+    for (let i = 0; i + width * repeats <= words.length; i++) {
+      let repeated = true
+      for (let j = width; j < width * repeats; j++) {
+        if (words[i + j] !== words[i + (j % width)]) {
+          repeated = false
+          break
+        }
+      }
+      if (repeated) return null
+    }
+  }
   const probabilities = result.transcription.flatMap((segment) =>
     (Array.isArray(segment.tokens) ? segment.tokens : [])
       .filter((token) => Number.isInteger(token.id) && token.id < 50257 &&
-        Number.isFinite(token.p) && token.p >= 0 && token.p <= 1)
+        Number.isFinite(token.p) && token.p >= 0 && token.p <= 1 &&
+        // Preserve Unicode fragments, including replacement characters from
+        // incomplete UTF-8 tokens. Only punctuation and whitespace are omitted.
+        !(typeof token.text === 'string' && /^[\p{P}\s]*$/u.test(token.text)))
       .map((token) => token.p))
   const confidence = probabilities.length
     ? probabilities.reduce((a, b) => a + b, 0) / probabilities.length : 0

@@ -19,15 +19,19 @@ function equal(a, b) {
 function reject(status = 400) {
   throw Object.assign(Error('Invalid request'), { status })
 }
-async function read(req, cap) {
+async function read(req, cap, audio = false) {
   const chunks = []
   let n = 0
-  for await (const part of req) {
-    n += part.length
-    if (n > cap) reject(413)
-    chunks.push(part)
+  try {
+    for await (const part of req) {
+      chunks.push(part)
+      n += part.length
+      if (n > cap) reject(413)
+    }
+    return Buffer.concat(chunks)
+  } finally {
+    if (audio) for (const chunk of chunks) chunk.fill(0)
   }
-  return Buffer.concat(chunks)
 }
 const assets = {
   '/': 'index.html',
@@ -158,7 +162,12 @@ export function create(env = process.env, request = fetch, localASR = localSpeec
       }
       if (reviewing && path.startsWith('/api/') && !/^\/api\/(ops(?:\/|$)|customer(?:\/|$))/.test(path)) reject(404)
       if (reviewing && !demoMic && path === '/api/customer/audio') reject(404)
-      if (get && path === '/api/health') return json({ ok: true })
+      if (get && path === '/api/health') {
+        // Keep the liveness body stable. Only publish a validated Git revision.
+        if (/^[a-f0-9]{40}$/.test(env.RENDER_GIT_COMMIT || ''))
+          res.setHeader('X-Release-Commit', env.RENDER_GIT_COMMIT)
+        return json({ ok: true })
+      }
       if (!get && req.method !== 'POST') reject(405)
       if (!get && req.headers['sec-fetch-site'] === 'cross-site') reject(403)
       const audio = path === '/api/customer/audio'
@@ -245,7 +254,7 @@ export function create(env = process.env, request = fetch, localASR = localSpeec
           id = req.headers['x-turn']
         if (!/^[\da-f-]{36}$/.test(id) || v !== s.version || s.turnIds.includes(id)) reject(409)
         recordings.add(s.id)
-        const bytes = await read(req, 384000).catch((e) => {
+        const bytes = await read(req, 384000, true).catch((e) => {
           recordings.delete(s.id)
           throw e
         })
@@ -255,13 +264,13 @@ export function create(env = process.env, request = fetch, localASR = localSpeec
           const result = audioProvider === 'local'
             ? await localASR.transcribeLocal(bytes, s.lang)
             : await transcribe(bytes, true, env, budget, request)
-          if (!result) return json({ silence: true })
-          if (epoch !== s.epoch || s.phase !== 'open' || res.destroyed || inbox.session(token) !== s)
+          if (epoch !== s.epoch || v !== s.version || s.phase !== 'open' || res.destroyed || inbox.session(token) !== s)
             reject(409)
+          if (!result) return json({ silence: true })
           await inbox.message(
             s,
             { id, text: result.text, version: v },
-            { ...result, audio: true, voice: true, active: () => !res.destroyed },
+            { ...result, audio: true, voice: true, practiceASR: audioProvider === 'local', active: () => !res.destroyed },
           )
           return show()
         } finally {
@@ -270,8 +279,14 @@ export function create(env = process.env, request = fetch, localASR = localSpeec
         }
       }
       if (path === '/api/customer/message') {
-        if (Object.keys(b).some((k) => !['id', 'text', 'version', 'voice'].includes(k))) reject(400)
-        await inbox.message(s, b, { voice: b.voice === true, active: () => !res.destroyed })
+        if (Object.keys(b).some((k) => !['id', 'text', 'version', 'voice', 'uncertain'].includes(k))) reject(400)
+        // Browser speech recognition is only offered to synthetic sessions.
+        // The client may request clarification, never override a server decision.
+        if ('uncertain' in b && (!practiceVoice || b.voice !== true || b.uncertain !== true)) reject(400)
+        await inbox.message(s, b, {
+          voice: b.voice === true, uncertain: b.uncertain === true,
+          practiceASR: practiceVoice && b.voice === true, active: () => !res.destroyed,
+        })
         return show()
       }
       reject(404)

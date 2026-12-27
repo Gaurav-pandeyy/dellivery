@@ -132,6 +132,12 @@ const words = {
     'Refund, discount ya free delivery nahi de sakte. Delivery dobara chahiye ya wapas bhejein?',
     'பணம் திரும்பவோ தள்ளுபடியோ இலவச விநியோகமோ வழங்க முடியாது. மீண்டும் வழங்கவா அல்லது திருப்பி அனுப்பவா?',
   ],
+  unclear: [
+    'I couldn’t hear that clearly. Please repeat the day and time, or tap a slot below.',
+    'ठीक से सुनाई नहीं दिया। दिन और समय फिर से बताइए या नीचे से चुनिए।',
+    'Theek se sunai nahi diya. Din aur time phir se batayein ya neeche se choose karein.',
+    'சரியாகக் கேட்கவில்லை. நாளையும் நேரத்தையும் மீண்டும் சொல்லுங்கள் அல்லது கீழே தேர்வு செய்யுங்கள்.',
+  ],
   help: [
     'Please use text or ask for human support here.',
     'कृपया लिखें या यहाँ सहायता माँगें।',

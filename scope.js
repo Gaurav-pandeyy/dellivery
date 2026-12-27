@@ -7,9 +7,9 @@ const common = set(`a an the i me my it this that you your will to be am is plea
  today tomorrow day after morning afternoon evening noon sunday monday tuesday wednesday thursday friday saturday
  available home house address current window slot time only call missed travelling traveling away not no
  phone off turned out got ready
- naalai indru inniku kaalai kaalaila madhiyam maalai maalaila venum vendum anuppunga vaanga varungal
+ naalai indru inniku kaalai kaalaila madhiyam maalai maalaila maalaiyil maalaiyila venum vendum anuppunga vaanga varungal
  haan han haanji ji sahi hai hain tha thi theek thik kar karo karna do de dein bhejo bhej bhejna
- bhejiyega bhejiye chahiye chahte kal parso parson parsoon aaj subah subha savera shaam sham saam dopahar dophar dopahr dopehar
+ bhejiyega bhejiye chahiye chahte kal parso parson parsoon aaj subah subha savera shaam sham saam dopahar dophar dopahr dopehar dopaher dopeher
  mein ko ka ki ke se pe pehle main ghar par bhaiya aa jao jaiye aaiye jana jaana
  band nahi nahin thaa abhi
  did kya karta hoon sakta maine hi kiya ab toh lunga phir and le mujhe dena
@@ -26,12 +26,13 @@ const common = set(`a an the i me my it this that you your will to be am is plea
  நாளைக்கு திங்கள் செவ்வாய் புதன் வியாழன் வெள்ளி சனி ஞாயிறு
  सोमवार मंगलवार बुधवार गुरुवार शुक्रवार शनिवार रविवार मॉर्निंग आफ्टरनून अफ्टरनून ईवनिंग इवनिंग
  देना कर देंगे ठीक रहेगा चलेगा सही रख दीजिए कृपया हाँजी
- மாற்றுங்கள் பதிலாக சரிங்க ஆமாங்க நாளைக்கு காலைல மாலையில் மாலைக்கு மதியம் மதியத்தில்
+ மாற்றுங்கள் பதிலாக சரிங்க ஆமாங்க நாளைக்கு காலைல மாலையில் மாலைக்கு மாலைல மாலைக் காலைக் காலைக்கு காலைக்கும் மாலைக்கும் கொண்டுவாருங்கள் கொண்டுவருங்கள் வருங்கள் மதியம் மதியத்தில் மதியானம் மத்தியானம் நண்பகல்
  हाँ जी हांजी बिल्कुल पक्का अच्छा असल में बजाय रखो रख दीजिए चलेगा चलेगी सही रहेगा समय बजे कीजिए कर दीजिए
+ मध्याह्न
  `.trim())
 const native = set(`हाँ हां जी सही ठीक है हूँ हूं
  कल परसों परसो आज सुबह सवेरे दोपहर शाम को में पर और से के की का लिए चाहिए
- डिलीवरी डिलिवरी पार्सल भेज भेजो भेजें दीजिए कर करो दो आ आइए जाइए
+ डिलीवर डिलीवरी डिलिवरी पार्सल भेज भेजो भेजें दीजिए कर करो दो आ आइए जाइए
  माफ़ माफ माफ़ी कीजिए फ़ोन फोन बंद था नहीं नही नकद पैसा पैसे भुगतान ऑनलाइन प्रीपेड लिंक
  क्या सकता ले मुझे करना अब मैं यह मैंने ऑर्डर किया रद्द वापस लीजिए छूट रिफंड तो लूँगा लूँगी
  எனக்கு வேண்டும் ஆம் ஆமாம் சரி நாளை மறுநாள் இன்று காலை மதியம் மாலை

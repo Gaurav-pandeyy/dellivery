@@ -37,9 +37,9 @@ npm run voice:build
 DEMO_MIC=1 npm start
 ```
 
-The build uses Python 3.12, pip, curl, tar, a C/C++ toolchain and CMake (or pip-installed CMake). It downloads pinned, SHA-256-verified Piper voice models and a multilingual Whisper model and builds whisper.cpp. Downloads require network access. Generated clips and model caches are ignored by Git. See [voice licenses and privacy](docs/architecture.md#voice-processing-and-licenses). Microphone access requires HTTPS or loopback.
+The build uses Python 3.12, pip, curl, tar, a C/C++ toolchain and CMake (or pip-installed CMake). It downloads pinned, SHA-256-verified Piper voices, multilingual Whisper weights and a Hindi Vosk model and builds whisper.cpp. Downloads require network access. Generated clips and model caches are ignored by Git. See [voice licenses and privacy](docs/architecture.md#voice-processing-and-licenses). Microphone access requires HTTPS or loopback.
 
-The browser can use its own speech recognition service, which may send audio to the browser vendor. Where enabled, **Direct audio upload** sends short recordings to the demo server for Whisper transcription. The choice and consent are shown before capture. Browser support, recognition quality, and voice availability vary. Private desk sessions retain the separately approved Cloudflare gate.
+The browser can use its own speech recognition service, which may send audio to the browser vendor. Where enabled, **Direct audio upload** sends short recordings to the demo server. The default Linux build uses Whisper tiny for English, Whisper small for Tamil and Vosk for Hindi and Hinglish. The choice and consent are shown before capture. Browser support, recognition quality, and voice availability vary. Private desk sessions retain the separately approved Cloudflare gate.
 
 ## Reproduce the evaluation
 
@@ -68,7 +68,7 @@ An empty messages array means silence. A busy turn may return 409. After a trans
 
 [Render configuration](render.yaml) · [Deploy another preview](https://render.com/deploy?repo=https://github.com/Gaurav-pandeyy/dellivery) · [Render Free limits](https://render.com/docs/free)
 
-The free preview runs tests during build and generates separate random credentials. For the private inbox at `/ops`, use username **ops** with the generated OPS_PASSWORD from the service's Environment settings. Never publish these values. The preview has synthetic desk data and a separate evaluator. It can sleep, restart and lose local state. Keep it active during a walkthrough. Automatic deployments are off. Deploy a tested commit intentionally.
+The free preview runs tests during build and generates separate random credentials. For the private inbox at `/ops`, use username **ops** with the generated OPS_PASSWORD from the service's Environment settings. Never publish these values. The preview has synthetic desk data and a separate evaluator. It can sleep, restart and lose local state. Keep it active during a walkthrough. The blueprint disables automatic deployments. Deploy a tested commit intentionally. Check the commit in Render and compare it with the `X-Release-Commit` header from `GET /api/health` when Render supplies a Git SHA. The health body alone only checks liveness.
 
 For a private sandbox run, copy .env.example to .env. Configure independent random secrets of at least 32 characters for STATE_SECRET, EVAL_SECRET and OPS_PASSWORD. Configure TLS, redacted proxy logs, request limits and one Node process per tenant. Use HOST=0.0.0.0 behind a reverse proxy and set DB_FILE on a protected persistent volume. A Dockerfile is included. Do not put secrets into the image.
 
@@ -81,3 +81,5 @@ External inference is disabled by default. [Provider approval, billing limits an
 ## Voice checks
 
 The demo prefers pre-rendered Piper clips for reviewed speech. A matching browser voice or server espeak-ng can be used when a clip is unavailable. Hinglish stays Roman on screen and uses curated Hindi phonetics for speech. Private addresses are excluded from speech. Run `npm run voice:check` for isolated local checks or `npm run voice:check -- --hosted` for the public synthetic demo. These checks verify WAV payloads and language switching without contacting the TMS.
+
+Use [the microphone test guide](docs/testing.md#microphone-validation) for actual decoder comparisons and a Chromium conversation with synthetic microphone input. Recognition varies, particularly on short confirmations and spoken opt-outs. Verify the day and window before confirming. Use the **STOP** button if speech does not register. The practice conversation never modifies a carrier shipment.

@@ -14,9 +14,11 @@ Open the [public operations demo](https://dellivery-ndr-recovery-uw3a.onrender.c
 
 For an optional silence demo, use the local `/ops` inbox on a separate run with `REMINDER_MINUTES=0.5` and `HANDOFF_MINUTES=1` in `.env`. Open an untouched case immediately. One reminder and an in-browser call offer appear on the first timer check after 30 seconds. The next threshold moves the conversation to review after a minute. Reset these values afterwards. Default thresholds are 30 and 90 minutes. Customer links last 15 minutes, so a later visit needs a new verified link. Public practice sessions skip reminders and stay separate from the desk.
 
-## Voice playback
+## Voice conversation
 
-Open the browser call and choose a language using the in-call selector. Try Replay and Interrupt, then tap or type a reply. The free demo provides voice output without microphone capture. Hinglish remains Roman on screen while speech uses curated Hindi phonetics. Private addresses are never spoken.
+Open [practice chat](https://dellivery-ndr-recovery-uw3a.onrender.com/), choose a language and start **Voice conversation**. Use fictional details. Review the microphone processor and select **Direct audio upload** to exercise server transcription where available. Agree to enable listening. If tomorrow is bookable, say “Tomorrow evening, please.” Check that the spoken weekday and period match the on-screen proposal. Say “Yes, that works” only if both are correct. Practice saves a simulated choice. No carrier action or telephone call occurs.
+
+For Hindi try “कल शाम को डिलीवरी कर दीजिए” followed by “हाँ, ठीक है”. For Tamil compare “நாளை மாலையில் வாருங்கள்” with “நாளை மதியம் கொண்டு வாருங்கள்” in separate conversations. Check that the first reads back evening and the second afternoon. If speech is unclear, repeat the whole day and window or tap the choice. Try **Interrupt**, **Replay** and **End voice**. Use **STOP** to opt out. Ending voice only stops listening. Some short spoken opt-outs are missed.
 
 ## If Ritu reports a wrong reschedule
 

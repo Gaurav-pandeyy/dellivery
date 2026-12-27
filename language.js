@@ -14,12 +14,12 @@ export const normal = (value) =>
     .replace(/\s+/g, ' ')
     .trim()
 export const yes = (t) =>
-  /^(?:yes(?:,? (?:please|correct|confirm|that's right|do it|that works))?|i confirm|confirmed|confirm|sure|okay|ok|y|haa?n(?:,? (?:ji|sahi hai|kar do|theek hai))?|ji haan|haanji|जी हाँ|जी हां|जी|हाँ|हां|हाँ,? सही है|हां,? सही है|ठीक है|कर दो|पुष्टि करें|ஆம்(?:,? சரி)?|ஆமாம்|சரி|aama|yes please|yes correct|yes that works|yes that is right|that works|sounds good|ok sure|okay sure|haan ji|hanji|haan bilkul|bilkul|pakka|theek hai|thik hai|ji bilkul|जी बिल्कुल|बिल्कुल|हाँ जी|हां जी|जी हाँ सही है|ஆமாங்க|சரிங்க|ஆம் சரி)$/u.test(
+  /^(?:yes(?:,? (?:please|correct|confirm|that's right|do it|that works))?|i confirm|confirmed|confirm|sure|okay|ok|y|haa?n(?:,? (?:ji|sahi hai|kar do|theek hai|bilkul|pakka))?|ji haan|haanji|जी हाँ|जी हां|जी|हाँ|हां|हाँ,? (?:सही|ठीक) है|हां,? (?:सही|ठीक) है|ठीक है|कर दो|पुष्टि करें|ஆம்(?:,? சரி)?|ஆமாம்(?:,? சரி)?|சரி|aama|yes please|yes correct|yes that works|yes that is right|that works|sounds good|ok sure|okay sure|haan ji|hanji|haan bilkul|haan bilkul sahi|haan bilkul theek hai|haan sahi hai|haan theek hai|bilkul sahi|bilkul theek hai|ji haan bilkul|bilkul|pakka|theek hai|thik hai|ji bilkul|जी बिल्कुल|बिल्कुल|हाँ जी|हां जी|जी हाँ सही है|हाँ बिल्कुल सही है|हां बिल्कुल ठीक है|जी हाँ बिल्कुल|ஆமாங்க|சரிங்க|ஆம் சரி|சரி தான்|சரிதான்|ஆமா சரி)$/u.test(
     t,
   )
 export const no = (t) => /^(?:no|nope|no thanks|nahin?|nhi|नहीं|नही|இல்லை|illa)$/u.test(t)
 export const stop = (text) =>
-  /^(?:(?:please |pls )?stop(?:\s+please|[ ,]+(?:bhejna band karo|sending|contacting|calling|messaging|messages|all|now|sms|texting|kar|karo|करो|चाहिए)(?:\s.*)?)?|unsubscribe|opt[ -]?out|(?:do not|don't) (?:contact|message|text|call) me(?: again| anymore)?|मैसेज बंद करो|संदेश बंद करें|अब मैसेज मत भेजो|செய்திகளை நிறுத்துங்கள்|செய்தி வேண்டாம்|இனி செய்தி அனுப்ப வேண்டாம்|message bhejna band karo)$/u.test(
+  /^(?:(?:please |pls )?stop(?:\s+please|[ ,]+(?:bhejna band karo|sending|contacting|calling|messaging|messages|all|now|sms|texting|kar|karo|करो|चाहिए)(?:\s.*)?)?|unsubscribe|opt[ -]?out|(?:do not|don't) (?:contact|message|text|call) me(?: again| anymore)?|(?:मैसेज|मेसेज) (?:बंद|बन्द) करो|स्टॉप|संदेश बंद करें|अब मैसेज मत भेजो|செய்திகளை நிறுத்துங்கள்|செய்தி வேண்டாம்|இனி செய்தி அனுப்ப வேண்டாம்|message bhejna band karo)$/u.test(
     normal(text),
   )
 // Explicit shipment identifiers and attempts to override the assistant are never actions.
@@ -52,7 +52,7 @@ export function language(t, prior) {
   if (/[\u0b80-\u0bff]/.test(t)) return { lang: 'ta' }
   if (/[\u0900-\u097f]/.test(t)) return { lang: prior === 'hinglish' ? 'hinglish' : 'hi' }
   if (
-    /\b(kal|parso|aaj|haan|nahi|karo|chahiye|bhejo|bhej|subah|shaam|dopahar|kar do|hai|tha|ho|accha|pehle|jeeta|lunga|galat)\b/.test(
+    /\b(kal|parso|aaj|haan|han|nahi|nahin|karo|chahiye|bhejo|bhej|subah|shaam|sham|dopahar|dophar|dopehar|kar do|hai|tha|ho|accha|pehle|jeeta|lunga|galat)\b/.test(
       t,
     )
   )
@@ -78,15 +78,15 @@ export function windows(now) {
 }
 export const offered = (now, p) => windows(now).some((w) => w.slot === p.slot && w.date === p.date)
 export const periods = {
-  morning: /\b(?:morning|subah|subha|savera|kaalai|kaalaiyil)\b|सुबह|सवेरे|मॉर्निंग|காலை/u,
-  afternoon: /\b(?:afternoon|dopahar|dophar|dopahr|dopehar|noon|madhiyam|madhiyathil)\b|दोपहर|आफ्टरनून|अफ्टरनून|மதியம்|பிற்பகல்/u,
-  evening: /\b(?:evening|shaam|sham|saam|maalai|maalaiyil)\b|शाम|ईवनिंग|इवनिंग|மாலை/u,
+  morning: /\b(?:morning|subah|subha|savera|kaalai|kaalaila|kaalaiyil)\b|सुबह|सवेरे|मॉर्निंग|காலை/u,
+  afternoon: /\b(?:afternoon|dopahar|dophar|dopahr|dopehar|dopaher|dopeher|noon|madhiyam|madhiyathil)\b|दोपहर|मध्याह्न|आफ्टरनून|अफ्टरनून|மதியம்|மதியத்தில்|மதியானம்|மத்தியானம்|நண்பகல்|பிற்பகல்/u,
+  evening: /\b(?:evening|shaam|sham|saam|maalai|maalaila|maalaiyil|maalaiyila)\b|शाम|ईवनिंग|इवनिंग|மாலை(?:யில்|க்கு|ல)?/u,
 }
 
 // Only a complete correction can replace a pending window. The date is retained
 // by the caller only while that specific proposal is still live.
 export function correctedSlot(t) {
-  const slot = '(morning|afternoon|evening|subah|subha|dopahar|shaam|sham|सुबह|दोपहर|शाम|காலை|மதியம்|மாலை)'
+  const slot = '(morning|afternoon|evening|subah|subha|dopahar|dophar|dopehar|shaam|sham|सुबह|दोपहर|शाम|காலை|மதியம்|மத்தியானம்|மாலை(?:யில்|க்கு|ல)?)'
   const patterns = [
     new RegExp('^(?:actually[, ]+)?make (?:that|it) ' + slot + '$', 'u'),
     new RegExp('^(?:no|nope|sorry|नहीं|नही|nahi|nahin|இல்லை)[, ]+' + slot + ' instead$', 'u'),

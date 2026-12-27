@@ -386,7 +386,8 @@ export function desk(db, env, ml, request = fetch) {
   }
   async function message(s, body, opts = {}) {
     const { id, text, version } = body
-    if (!/^[\da-f-]{36}$/.test(id) || typeof text !== 'string' || !text.trim() || text.length > 1000)
+    const unintelligible = opts.audio && opts.uncertain && text === ''
+    if (!/^[\da-f-]{36}$/.test(id) || typeof text !== 'string' || (!unintelligible && !text.trim()) || text.length > 1000)
       denied()
     if (s.stopped || (s.turnIds.includes(id) && !stop(text))) return
     if (s.messages.length > 500 && !stop(text)) denied()

@@ -119,6 +119,7 @@ const practice = {
     opening: 'Hi! Sorry we missed you. When would you like us to try again?',
     askDay: 'Which day works for you?',
     askSlot: 'Would you prefer morning, afternoon, or evening?',
+    unclear: 'Sorry, I didn’t catch that. Could you repeat the day and time, or tap a slot?',
     retry: 'Could you tell me the day and time?',
     redirect: 'I can help with this delivery. What day and time works?',
     done: 'Thanks! Your choice is saved for the demo. No real delivery changed.',
@@ -130,6 +131,7 @@ const practice = {
     opening: 'नमस्ते! डिलीवरी के समय आपसे संपर्क नहीं हुआ। कौन सा दिन और समय ठीक रहेगा?',
     askDay: 'कौन सा दिन ठीक रहेगा?',
     askSlot: 'सुबह, दोपहर या शाम में कौन सा समय ठीक रहेगा?',
+    unclear: 'ठीक से सुनाई नहीं दिया। दिन और समय फिर से बताइए या नीचे से चुनिए।',
     retry: 'कृपया दिन और समय बताइए।',
     redirect: 'मैं इस डिलीवरी में मदद कर सकता हूँ। कौन सा दिन और समय ठीक रहेगा?',
     done: 'धन्यवाद! डेमो में समय दर्ज हुआ। असली डिलीवरी में कोई बदलाव नहीं हुआ।',
@@ -141,6 +143,7 @@ const practice = {
     opening: 'हाय! डिलीवरी के टाइम आपसे कॉन्टैक्ट नहीं हुआ। कौन सा दिन और टाइम ठीक रहेगा?',
     askDay: 'कौन सा दिन ठीक रहेगा?',
     askSlot: 'सुबह, दोपहर या शाम में कौन सा टाइम ठीक रहेगा?',
+    unclear: 'ठीक से सुनाई नहीं दिया। दिन और टाइम फिर से बताइए या नीचे से चूज़ करिए।',
     retry: 'प्लीज़ दिन और टाइम बता दीजिए।',
     redirect: 'मैं इस डिलीवरी में हेल्प कर सकता हूँ। कौन सा दिन और टाइम ठीक रहेगा?',
     done: 'थैंक्स! डेमो में टाइम सेव हो गया। असली डिलीवरी में कोई चेंज नहीं हुआ।',
@@ -152,6 +155,7 @@ const practice = {
     opening: 'வணக்கம்! விநியோகத்தின் போது உங்களைத் தொடர்புகொள்ள முடியவில்லை. எந்த நாளும் நேரமும் வசதியாக இருக்கும்?',
     askDay: 'எந்த நாள் வசதியாக இருக்கும்?',
     askSlot: 'காலை, மதியம் அல்லது மாலை எது வசதியாக இருக்கும்?',
+    unclear: 'சரியாகக் கேட்கவில்லை. நாளையும் நேரத்தையும் மீண்டும் சொல்லுங்கள் அல்லது கீழே தேர்வு செய்யுங்கள்.',
     retry: 'நாளையும் நேரத்தையும் சொல்ல முடியுமா?',
     redirect: 'இந்த விநியோகத்திற்கு உதவ முடியும். எந்த நாளும் நேரமும் வசதியாக இருக்கும்?',
     done: 'நன்றி! மாதிரிக்காக நேரம் சேமிக்கப்பட்டது. உண்மையான விநியோகத்தில் மாற்றமில்லை.',
@@ -164,7 +168,7 @@ const practice = {
 export function demoLines(lang) {
   if (!Object.hasOwn(practice, lang)) return {}
   const p = practice[lang]
-  const lines = Object.fromEntries(['opening', 'askDay', 'askSlot', 'retry', 'redirect', 'done'].map(k => [k, p[k]]))
+  const lines = Object.fromEntries(['opening', 'askDay', 'askSlot', 'unclear', 'retry', 'redirect', 'done'].map(k => [k, p[k]]))
   for (let day = 1; day <= 6; day++)
     for (const slot of ['morning', 'afternoon', 'evening'])
       lines[day + '-' + slot] = p.confirm(p.days[day], p.slots[slot])
@@ -181,7 +185,7 @@ export function demoSpeech(s, text = s?.messages?.at(-1)?.text) {
   const friendly = [source('friendly'), source('CUSTOMER_NOT_REACHABLE'), source('slot'), source('stop')].join(' ')
   const formal = [source('formal'), source('CUSTOMER_NOT_REACHABLE'), source('slot'), source('stop')].join(' ')
   if ([opening, friendly, formal].includes(text)) return lines.opening
-  for (const key of ['askDay', 'askSlot', 'redirect']) {
+  for (const key of ['askDay', 'askSlot', 'unclear', 'redirect']) {
     if (text === source(key)) return lines[key]
   }
   if ([source('slot'), source('help')].includes(text)) return lines.retry

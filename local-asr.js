@@ -1,20 +1,27 @@
-import { accessSync, constants, statSync } from 'node:fs'
+import { asrModel } from './asr-models.js'
+import { accessSync, constants, existsSync, statSync } from 'node:fs'
 import { mkdtemp, writeFile, readFile, rm } from 'node:fs/promises'
-import { spawn } from 'node:child_process'
+import { spawn, execFile } from 'node:child_process'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const root = fileURLToPath(new URL('./.asr/', import.meta.url))
 const binary = join(root, 'bin', 'whisper-cli')
-const model = join(root, 'model.bin')
+const selected = asrModel()
+const model = join(root, selected.file)
+const tamil = asrModel(process.env.DEMO_TAMIL_MODEL || 'small')
+const worker = fileURLToPath(new URL('./scripts/hindi-asr.py', import.meta.url))
+export const useVosk = process.env.DEMO_HINDI_ASR !== 'whisper' && existsSync(join(root, 'hi', '.ready'))
+export const tamilModel = existsSync(join(root, tamil.file)) && statSync(join(root, tamil.file)).size === tamil.bytes
+  ? tamil : selected
 const languages = Object.freeze({ en: 'en', hi: 'hi', hinglish: 'hi', ta: 'ta' })
 let busy = false
 
 export function localReady() {
   try {
     accessSync(binary, constants.X_OK)
-    return statSync(model).size === 32152673
+    return statSync(model).size === selected.bytes
   } catch {
     return false
   }
@@ -125,6 +132,33 @@ export function parseWhisper(result) {
   }
 }
 
+export function parseHindi(words) {
+  if (!Array.isArray(words)) throw unavailable()
+  if (!words.length || words.length > 60 || words.some(w =>
+    !/^[\p{L}\p{M}]+$/u.test(w?.word || '') || !Number.isFinite(w.conf) || w.conf < 0 || w.conf > 1))
+    return { text: '', detected: 'hi', confidence: 0, uncertain: true }
+  const confidence = words.reduce((sum, w) => sum + w.conf, 0) / words.length
+  const text = words.map(w => w.word).join(' ')
+  return { text: text.length <= 400 ? text : '', detected: 'hi', confidence,
+    uncertain: text.length > 400 || confidence < 0.75 || words.some(w => w.conf < 0.45) }
+}
+
+// The isolated worker receives only PCM via a pipe. No transcript or recording
+// is written to disk and the model leaves memory when the process exits.
+function hindi(pcm) {
+  return new Promise((resolve, reject) => {
+    const child = execFile('python3', ['-I', '-B', worker], {
+      env: { PATH: process.env.PATH, OMP_NUM_THREADS: '1', OPENBLAS_NUM_THREADS: '1' },
+      timeout: 30000, killSignal: 'SIGKILL', maxBuffer: 16384,
+    }, (error, stdout) => {
+      if (error) return reject(unavailable())
+      try { resolve(parseHindi(JSON.parse(stdout))) } catch { reject(unavailable()) }
+    })
+    child.stdin.on('error', () => child.kill('SIGKILL'))
+    child.stdin.end(pcm)
+  })
+}
+
 export async function transcribeLocal(pcm, lang) {
   if (!Object.hasOwn(languages, lang)) throw Object.assign(Error('Unsupported language'), { status: 400 })
   if (!Buffer.isBuffer(pcm) || pcm.length < 6400 || pcm.length > 384000 || pcm.length % 2)
@@ -134,19 +168,34 @@ export async function transcribeLocal(pcm, lang) {
   busy = true
   let dir
   try {
+    if (useVosk && languages[lang] === 'hi') return await hindi(pcm)
     // Private temporary files are removed on success, failure, and timeout.
     dir = await mkdtemp(join(temporaryRoot(), 'ndr-asr-'))
     const input = join(dir, 'input.wav')
     const output = join(dir, 'result')
-    await writeFile(input, wave(pcm), { mode: 0o600 })
+    const wav = wave(pcm)
+    try {
+      await writeFile(input, wav, { mode: 0o600 })
+    } finally {
+      wav.fill(0)
+    }
     // Bound the encoder context to the recording plus padding. Greedy decoding
     // keeps latency and memory low on the shared CPU used by the demo.
     const audioContext = Math.max(256, Math.ceil(pcm.length / 32000 * 50 + 128))
-    await run(['-m', model, '-f', input, '-of', output, '-ojf', '-np',
+    const weights = lang === 'ta' ? join(root, tamilModel.file) : model
+    // Give the Tamil decoder the full set of choices, never a selected window,
+    // a confirmation, or any part of a customer's transcript.
+    const context = lang === 'ta' && tamilModel.name === 'small'
+      ? ['--prompt', 'எந்த நாள் உங்களுக்கு வசதி? இன்று, நாளை அல்லது நாளை மறுநாள்? காலை, மதியம் அல்லது மாலை?']
+      : []
+    await run(['-m', weights, '-f', input, '-of', output, '-ojf', '-np',
       '-l', languages[lang], '-t', '2', '-nf', '-sns',
-      '-ac', String(audioContext), '-bs', '1', '-bo', '1'])
+      '-ac', String(audioContext), '-bs', '1', '-bo', '1', ...context])
     const json = await readFile(output + '.json', 'utf8')
-    return parseWhisper(JSON.parse(json))
+    const result = parseWhisper(JSON.parse(json))
+    // Voiced but unintelligible audio must invalidate an earlier proposal.
+    // Only the pre-decoder energy gate represents silence.
+    return result || { text: '', uncertain: true, detected: 'unknown', confidence: 0 }
   } catch {
     throw unavailable()
   } finally {

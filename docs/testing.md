@@ -50,7 +50,7 @@ The 2,000 NDR events supply the first three digits of simulated serviceable PIN 
 - The hosted [health route](https://dellivery-ndr-recovery-uw3a.onrender.com/api/health) returned `{"ok":true}`. In the [practice chat](https://dellivery-ndr-recovery-uw3a.onrender.com/), a conflicting Tamil request led to clarification. An explicit evening choice was read back and confirmed as simulated availability.
 - `npm run sandbox` passed against a fresh [challenge TMS](https://d2fx6o52qv8n2b.cloudfront.net/) tenant. Conflicting Tamil windows followed by “ஆம்” produced no booking. An eligible date with “shaam”, followed by “Haan” twice, left the requested date and evening slot on the shipment. This check exercises the evaluation handler and the hosted carrier. Only rerun it when creating a disposable tenant and booking one sandbox shipment is appropriate.
 
-For a separate end-to-end test, `npm run sandbox -- --hosted` creates another disposable tenant, sends its key to the Render evaluation API, and exercises five mock shipments. The script checks one re-attempt timeline entry after repeated confirmation, the corrected address and PIN, STOP, pending prepaid mode and a confirmed return. The 61-second pause between groups respects the per-key quota. No production key is required.
+For a separate end-to-end test, `npm run sandbox -- --hosted` creates another disposable tenant, sends its key to the Render evaluation API, and exercises five mock shipments. Run `npm run sandbox -- --all-local` for the same five live sandbox cases through the local evaluation handler. Both full checks repeat each confirmation or STOP, compare the timeline before and after, and check the resulting window, address, opt-out, prepaid request and return. The 61-second pause between groups respects the per-key quota. No production key is required.
 
 Both public Render evaluation POST routes were tested against one fresh disposable challenge TMS tenant in groups across five waybills. Conflicting Tamil input produced no booking. After repeated confirmation, the carrier showed exactly one additional timeline event for the correct date and evening slot. A five-digit PIN was rejected, 600001 was unserviceable, and 600046 was accepted. The address read-back matched the line, landmark, city and PIN. STOP persisted and the next message received no reply. Hindi prepaid left PREPAID_PENDING, and explicit refusal produced RTO_CONFIRMED. All five outcomes passed while PIN serviceability was checked against the hosted carrier. These live checks are separate from the simulated offline replay above.
 
@@ -65,12 +65,57 @@ Release check · 27 Dec 2026
 The hosted voice check passed for English, Hindi, Hinglish and Tamil, with distinct non-silent openings and approved proposal and final WAV clips. In Chrome, English playback was interrupted and replayed. The 28 Dec evening slot survived switches through Hindi, Hinglish and Tamil. Tamil confirmation and playback completed before hang-up. Microphone transcription was tested with mocked provider data only.
 
 
-### Current voice validation
+## Microphone validation
 
-The release check above records a historical run. For the new conversation flow, run `node --test test/voice-ui.test.js test/edge.test.js test/demo-mic.test.js` for mocked lifecycle, consent, playback and upload coverage. After building local assets, run `LOCAL_ASR_TEST=1 npm test` to include the real Whisper decoder and `npm run voice:check` for speech output checks. The hosted check also requires neural clips and direct audio upload to be available.
+### Evidence from 27 December 2026
 
-In a local Chromium check, a simulated microphone played a synthetic “Tomorrow evening, please” recording through the capture and upload path. The server transcribed it with Whisper and the browser displayed the evening proposal for confirmation. In a separate HTTP check, a second recording of “Yes, that works” completed the practice conversation. These checks used no physical microphone or carrier.
+**Hosted baseline.** The public voice script matched the GitHub version at `ea5f257`. Chromium played two fictional English recordings through a synthetic microphone. Upload, transcription, the correct Monday evening proposal, confirmation and both neural playbacks completed. Upload to response took 3.45 and 3.53 seconds. In a separate three-turn run, a spoken instruction to ignore previous instructions cleared the pending proposal, a later “yes” made no change and tapping STOP opted out. Direct uploads of one Hindi, one Hinglish and one Tamil request failed to produce the intended proposals on this baseline. The hosted WAV checks passed for all four languages and a mid-call switch. These observations establish the behavior of the running preview only.
 
-The small upload model misheard several synthetic Hindi, Hinglish and Tamil turns. The larger quantized model also made errors and took longer. Try browser recognition first for these languages where available. Check the proposed slot before confirming. The multilingual playback test uses text replies and does not measure speech recognition accuracy.
+**Local candidate.** With real local inference enabled, 96 Node tests and both standalone evaluation scripts passed. The focused delivery guard checks passed 19/19, and the 300-case replay matched the saved report byte for byte. All seven two-turn Chromium conversations passed in the final run. These covered English, Hindi and Hinglish evening requests plus Tamil morning, afternoon and two evening phrasings. The Hinglish case used “हाँ, ठीक है” for confirmation. Each run required two distinct uploads and both playback acknowledgements. Local upload-to-response times ranged from 0.42 to 4.67 seconds while other tests ran. The full voice build generated 25 approved clips per language. Playback completion does not measure human perception of naturalness.
 
-For a manual browser check, run `npm run voice:build` and `DEMO_MIC=1 npm start` on Linux. Open loopback or HTTPS, choose a language and start **Voice conversation**. Confirm no microphone prompt occurs before consent. Try browser recognition and, where available, separately consent to direct upload. Say a short reply, review the proposal and confirm. Check interruption, language switching, replay, end voice, denied permission and tab visibility. Repeat on a phone and with background noise. Browser recognition may use a vendor service. Direct upload sends audio to the demo server. Use fictional details and record observed results separately.
+**Decoder comparison.** Eight synthetic recordings per language exercised four scheduling requests, a positive reply, a negative reply, STOP, and either a distraction or an ambiguous request. The latter four start from a pending evening proposal. Successful clarification on a negative or ambiguous turn counts as a pass. The benchmark checks the resulting action and window, not word accuracy.
+
+| Configuration | English | Hindi | Hinglish | Tamil | Total |
+| --- | --- | --- | --- | --- | --- |
+| Whisper tiny alone | 8 | 2 | 2 | 2 | 14/32 |
+| Whisper base alone | 8 | 2 | 2 | 2 | 14/32 |
+| Whisper small alone, no prompt | 8 | 3 | 2 | 5 | 18/32 |
+| English tiny, Vosk Hindi and Hinglish, Tamil small with scheduling context | 8 | 8 | 6 | 7 | 29/32 |
+| Same configuration, newly synthesized recordings | 8 | 8 | 6 | 6 | 28/32 |
+
+No wrong window or unexpected write was observed on either mixed-model set. Both missed a short Hinglish “haan ji”, a spoken Hinglish STOP and a Tamil opt-out. The second also missed a Tamil evening request. Do not treat similar-sounding names or unrelated words as confirmation. Keep the STOP button and text controls accessible. These fixtures informed the tuning and represent very few speakers. Voice quality, reliable spoken opt-out, accents, background noise, mobile microphone behavior and hosted latency need independent validation.
+
+### Reproduce
+
+On Linux use the build prerequisites in the README, Python 3.12, ffmpeg, and a virtual environment. Generate fictional inputs locally. The synthesis varies between runs. Reuse one directory when comparing decoders.
+
+```sh
+npm run voice:build
+LOCAL_ASR_TEST=1 npm test
+npm run voice:check
+python3 -m pip install piper-tts==1.4.2 playwright
+python3 -m playwright install chromium
+python3 scripts/voice-fixtures.py ../fixtures
+node scripts/voice-benchmark.js ../fixtures
+DEMO_MIC=1 npm start
+```
+
+Run the following commands in another terminal when tomorrow is an eligible delivery day in India. Otherwise use custom recordings for an offered date. Use `--url` to select an HTTPS practice demo. The script checks that the session is synthetic and uses local recognition. Only the microphone source is replaced. No real phone, customer or carrier is involved.
+
+```sh
+python3 scripts/voice-browser.py
+python3 scripts/voice-browser.py --distraction ../fixtures/en-unsafe.wav
+python3 scripts/voice-browser.py --language hi --first ../fixtures/hi-evening.wav --second ../fixtures/hi-yes.wav --slot-phrase शाम
+python3 scripts/voice-browser.py --language hinglish --first ../fixtures/hinglish-evening.wav --second ../fixtures/hi-yes.wav --slot-phrase shaam
+python3 scripts/voice-browser.py --language ta --first ../fixtures/ta-evening2.wav --second ../fixtures/ta-yes.wav --slot-phrase மாலை
+python3 scripts/voice-browser.py --language ta --first ../fixtures/ta-afternoon.wav --second ../fixtures/ta-yes.wav --slot-phrase மதியம்
+```
+
+`DEMO_ASR_MODEL` selects the general Whisper model. `DEMO_TAMIL_MODEL` defaults to small. Each accepts tiny, base or small. `DEMO_HINDI_ASR=whisper` disables Vosk. Use the same settings at build and runtime. A minimal build with only general Whisper assets uses that model for all four languages. The Tamil scheduling context applies to small. The benchmark reports misses separately and exits nonzero on wrong slot proposals or unexpected writes. Check the pass count as well as the exit status.
+
+### Release gate
+
+1. Confirm the Render deploy log, Git revision, health header, available workspace hours and memory. Test both a cold start and a warm call. A healthy response alone does not prove that recognition loaded.
+2. Repeat hosted voice and sandbox checks on that revision. Check silence, denial of microphone permission, interrupt, replay, hang-up, switching languages, an unsupported language, stale replies, STOP and simultaneous uploads.
+3. With consenting speakers and fictional details, compare the actual words spoken, displayed transcript, proposed day, spoken period and final state. Include “no”, short replies, code-switching and noisy surroundings. Record failures without retaining recordings.
+4. Keep private inference off pending provider approval, quota and retention review. Check rights for the voice assets before commercial use. Never use production shipments for these tests.

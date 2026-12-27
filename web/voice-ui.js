@@ -3,7 +3,7 @@ const locales = { en: 'en-IN', hi: 'hi-IN', hinglish: 'hi-IN', ta: 'ta-IN' }
 
 export function callUI({ current, post, show, notify, send }) {
   let generation = 0, active = false, consent = false, listening = false, useUpload = false
-  let playing, pending, timer, audio, audioContext, source, objectUrl, stream, captureContext
+  let playing, pending, timer, audio, audioContext, source, objectUrl, stream, captureContext, discardCapture
   let recognition, recordId, waiting
   const synth = window.speechSynthesis
   const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition
@@ -42,6 +42,8 @@ export function callUI({ current, post, show, notify, send }) {
       stream?.getTracks().forEach((t) => t.stop())
       stream = null
     }
+    discardCapture?.()
+    discardCapture = null
     captureContext?.close().catch(() => {})
     captureContext = null
     pending?.abort()
@@ -200,7 +202,7 @@ export function callUI({ current, post, show, notify, send }) {
   function disclose() {
     const s = current()
     if ($('voiceInput')) $('voiceInput').value = useUpload ? 'upload' : 'browser'
-    const provider = s.audioProvider === 'local' ? 'this demo server for Whisper transcription' : 'Cloudflare Whisper'
+    const provider = s.audioProvider === 'local' ? 'this demo server for Whisper transcription or offline Hindi recognition with Vosk' : 'Cloudflare Whisper'
     $('disclosure').textContent = browserRecognition()
       ? 'Enable hands-free listening for this conversation. Your browser may send microphone audio to its speech recognition provider.'
       : s.audio
@@ -210,8 +212,8 @@ export function callUI({ current, post, show, notify, send }) {
     if ($('voicePrivacy')) $('voicePrivacy').textContent = browserRecognition()
       ? 'Browser recognition is handled by your browser provider. Speech output may also use a browser voice provider. End voice to stop listening.'
       : s.audio ? (s.audioProvider === 'local' && Recognition && synthetic()
-        ? 'For Hindi, Hinglish or Tamil, try browser recognition first. End voice to stop listening.'
-        : 'End voice to stop listening.') : synthetic() ? 'Speech output may use a browser voice provider.' : ''
+        ? 'Review the day and time before confirming. Tap STOP to opt out, or End voice to stop listening.'
+        : 'Tap STOP to opt out, or End voice to stop listening.') : synthetic() ? 'Speech output may use a browser voice provider.' : ''
   }
   function answer() {
     active = true
@@ -253,7 +255,9 @@ export function callUI({ current, post, show, notify, send }) {
           const text = result[0]?.transcript?.trim()
           if (!text || text.length > 1000) return
           interrupt(false)
-          if (send) await send(text)
+          const score = result[0].confidence
+          const uncertain = score !== undefined && (!Number.isFinite(score) || score < 0.65 || score > 1)
+          if (send) await send(text, uncertain)
           else status('Voice unavailable · Please type')
         }
         r.onerror = (event) => {
@@ -334,6 +338,10 @@ export function callUI({ current, post, show, notify, send }) {
       const proc = captureContext.createScriptProcessor(2048, 1, 1)
       input.connect(proc)
       proc.connect(captureContext.destination)
+      discardCapture = () => {
+        for (const part of chunks) part.fill(0)
+        chunks = []
+      }
       listening = true
       status('Listening · Up to 12 seconds')
       function resumeAfterSilence() {
@@ -342,15 +350,15 @@ export function callUI({ current, post, show, notify, send }) {
       }
       async function finish() {
         if (!listening || !valid()) return
-        cleanup()
         if (voicedSamples < 1120) {
+          cleanup()
           resumeAfterSilence()
           return
         }
         const pcm = new Int16Array(Math.max(n, 3200))
         let offset = 0
-        for (const part of chunks) { pcm.set(part, offset); offset += part.length; part.fill(0) }
-        chunks = []
+        for (const part of chunks) { pcm.set(part, offset); offset += part.length }
+        cleanup()
         status('Transcribing…')
         pending = new AbortController()
         const id = crypto.randomUUID()

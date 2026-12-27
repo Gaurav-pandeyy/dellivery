@@ -360,3 +360,22 @@ test('suspended playback context is resumed before decoding server speech', asyn
     assert.match(f.nodes.status.textContent, /Speaking/)
   } finally { f.close() }
 })
+
+test('browser speech marks low-confidence confirmations for clarification', async () => {
+  const instances = [], sent = []
+  class Recognition {
+    constructor() { instances.push(this) }
+    start() {}
+    abort() {}
+  }
+  const s = { ...state('en', 'Confirm?'), demo: true }
+  const f = setup(s, { Recognition, send: async (...args) => { sent.push(args) } })
+  try {
+    f.nodes.call.onclick()
+    f.spoken[0].onend()
+    f.nodes.consent.onclick()
+    const words = Object.assign([{ transcript: 'yes', confidence: 0.1 }], { isFinal: true })
+    await instances[0].onresult({ resultIndex: 0, results: [words] })
+    assert.deepEqual(sent, [['yes', true]])
+  } finally { f.close() }
+})

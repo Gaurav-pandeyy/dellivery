@@ -194,6 +194,9 @@ export async function turn(s, text, io, opts = {}) {
     trace(s, 'Out-of-scope reply redirected')
     return say(s, 'redirect')
   }
+  // Unreliable demo audio is not a new intent or a confirmation. Clear the
+  // earlier window even when the recognizer produced no usable words.
+  if (s.demo && opts.practiceASR && opts.uncertain && !s.inflight) return clarify('unclear')
   if (abuse(t)) {
     s.phase = 'closed'
     s.verified = 'close'

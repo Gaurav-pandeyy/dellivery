@@ -88,3 +88,19 @@ test('real local Whisper recognizes synthesized speech', {
   assert.match(result?.text || '', /tomorrow/i)
   assert.equal(result.detected, 'en')
 })
+
+test('model selection accepts only pinned names and Hindi confidence fails closed', async () => {
+  const { asrModel } = await import('../asr-models.js')
+  const { parseHindi } = await import('../local-asr.js')
+  for (const model of ['tiny', 'base', 'small']) {
+    const selected = asrModel(model)
+    assert.match(selected.sha256, /^[a-f0-9]{64}$/)
+    assert.ok(selected.bytes > 0)
+  }
+  for (const model of ['../foo', 'constructor', 'unknown']) assert.throws(() => asrModel(model))
+  assert.equal(parseHindi([{ word: 'हाँ', conf: 0.97 }]).uncertain, false)
+  for (const words of [[], [{ word: 'हाँ' }], [{ word: 'हाँ', conf: NaN }],
+    [{ word: 'जी', conf: 1 }, { word: 'हाँ', conf: 0.4 }]]) {
+    assert.equal(parseHindi(words).uncertain, true)
+  }
+})

@@ -251,7 +251,7 @@ function customer() {
   if (location.pathname === '/chat' || location.pathname === '/review/chat') $('nav').hidden = true
   const post = (path, b, h, signal) =>
     api('customer' + (path ? '/' + path : ''), b, { 'x-session': token, ...h }, signal)
-  const voice = callUI({ current: () => state, post, show, notify, send: (text) => send(text, true) })
+  const voice = callUI({ current: () => state, post, show, notify, send: (text, uncertain) => send(text, true, uncertain) })
   function chip(label, value, period) {
     const b = el('button', label, 'outline')
     if (period) {
@@ -327,7 +327,7 @@ function customer() {
       notify('Session unavailable. Ask the desk for a fresh link.')
     }
   }
-  async function send(text, spoken = false) {
+  async function send(text, spoken = false, uncertain = false) {
     if (!text || !state || (busy && text !== 'STOP')) return
     const ticket = ++turn
     busy = true
@@ -335,7 +335,7 @@ function customer() {
     const id = crypto.randomUUID()
     $('send').querySelector('button').disabled = true
     try {
-      const r = await post('message', { id, text, version: state.version, voice: voice.active() })
+      const r = await post('message', { id, text, version: state.version, voice: voice.active(), ...(uncertain && { uncertain: true }) })
       if (ticket !== turn || finishing) return
       show(r)
       if (!r.stopped && r.messages.at(-1)?.from === 'agent') voice.speak(r.messages.at(-1).text, id)

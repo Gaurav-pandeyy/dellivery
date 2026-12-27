@@ -8,6 +8,7 @@ import { evalHooks } from '../eval-hooks.js'
 import { windows, day } from '../language.js'
 
 const hosted = process.argv[2] === '--hosted'
+const full = hosted || process.argv[2] === '--all-local'
 const host = 'https://dellivery-ndr-recovery-uw3a.onrender.com'
 const base = (hosted ? host : 'https://qa.invalid') + '/api/eval/conversations'
 let step = 'arguments'
@@ -15,7 +16,7 @@ function requireOK(r) {
   if (!r.ok) throw Object.assign(Error('HTTP failure'), { status: r.status })
 }
 async function run() {
-  assert.ok(process.argv.length === 2 || (hosted && process.argv.length === 3))
+  assert.ok(process.argv.length === 2 || (full && process.argv.length === 3))
   if (hosted) {
     step = 'preview health'
     const health = await fetch(host + '/api/health', {
@@ -41,7 +42,7 @@ async function run() {
     const api = await carrier({ token }, env.DB)
     const events = new Map()
     const reasons = ['CUSTOMER_NOT_REACHABLE']
-    if (hosted) reasons.push('ADDRESS_ISSUE', 'FUTURE_DELIVERY_REQUESTED', 'COD_NOT_READY', 'CUSTOMER_REFUSED')
+    if (full) reasons.push('ADDRESS_ISSUE', 'FUTURE_DELIVERY_REQUESTED', 'COD_NOT_READY', 'CUSTOMER_REFUSED')
     for await (const page of api.pages('status=open')) {
       for (const event of page) {
         if (event.awb && event.ndr_id && reasons.includes(event.reason_code))
@@ -103,7 +104,18 @@ async function run() {
     assert.equal(final.next_attempt?.date, w.date)
     assert.ok(Array.isArray(before.timeline) && final.timeline.length === before.timeline.length + 1)
     console.log('PASS • No ambiguous booking. One timeline entry after two confirmations. Date and slot match.')
-    if (!hosted) return
+    if (!full) return
+
+    // Count carrier-side changes as well as checking final field values. A
+    // repeated confirmation may elicit a new prompt but must not repeat a write.
+    async function once(chat, text) {
+      const baseline = (await chat.read()).timeline.length
+      const first = await chat.send(text)
+      await chat.send(text)
+      const after = await chat.read()
+      assert.equal(after.timeline.length, baseline + 1)
+      return { first, after }
+    }
 
     step = 'open address chat'
     const address = await begin('ADDRESS_ISSUE')
@@ -115,36 +127,40 @@ async function run() {
     const updated = await address.send(pincode)
     assert.ok([line1, landmark, city, pincode].every(x => updated.includes(x)))
     step = 'verify corrected address in TMS'
-    assert.ok(await address.send('Yes, correct'))
-    const result = (await address.read()).address
+    const change = await once(address, 'Yes, correct')
+    assert.ok(change.first)
+    const result = change.after.address
     assert.deepEqual([result.line1, result.landmark, result.city, String(result.pincode)], [line1, landmark, city, pincode])
     console.log('PASS • Invalid PIN rejected. Confirmed address, landmark, city and PIN match.')
 
-    // The hosted app and these verification reads share a 30 req/min sandbox quota.
+    // The evaluation handler and these verification reads share a 30 req/min sandbox quota.
     // Leave a full window between the two groups, including room for transient retries.
     console.log('Waiting one rate-limit window before checking the remaining outcomes.')
     await sleep(61000)
 
     step = 'check STOP'
     const stop = await begin('FUTURE_DELIVERY_REQUESTED')
-    assert.equal(await stop.send('STOP'), '')
+    const optOut = await once(stop, 'STOP')
+    assert.equal(optOut.first, '')
     assert.equal(await stop.send('tomorrow morning'), '')
-    assert.equal((await stop.read()).opted_out, true)
+    assert.equal(optOut.after.opted_out, true)
     console.log('PASS • STOP is reflected in the TMS and further replies are silent.')
 
     step = 'check prepaid request'
     const pay = await begin('COD_NOT_READY')
     assert.match(await pay.send('मुझे प्रीपेड करना है'), /प्रीपेड/)
-    assert.match(await pay.send('हाँ, सही है'), /भुगतान लिंक/)
-    assert.equal((await pay.read()).payment_mode, 'PREPAID_PENDING')
+    const prepaid = await once(pay, 'हाँ, सही है')
+    assert.match(prepaid.first, /भुगतान लिंक/)
+    assert.equal(prepaid.after.payment_mode, 'PREPAID_PENDING')
     console.log('PASS • Prepaid link request verified. No payment collected.')
 
     step = 'check return'
     const refusal = await begin('CUSTOMER_REFUSED')
     assert.match(await refusal.send('I want to return this parcel'), /return/i)
-    assert.ok(await refusal.send('Yes, correct'))
-    assert.equal((await refusal.read()).status, 'RTO_CONFIRMED')
-    console.log('PASS • Explicit return verified. Five independent hosted cases checked.')
+    const returned = await once(refusal, 'Yes, correct')
+    assert.ok(returned.first)
+    assert.equal(returned.after.status, 'RTO_CONFIRMED')
+    console.log('PASS • Explicit return verified. Five independent cases checked for duplicate writes.')
   } finally {
     db.close()
   }

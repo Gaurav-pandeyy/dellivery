@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto'
 import { create } from '../server.js'
 import { hasSpeech } from '../local-asr.js'
 
-async function start(t, enabled = '1') {
+async function start(t, enabled = '1', env = {}) {
   const calls = []
   let next = null
   const localASR = {
@@ -15,10 +15,10 @@ async function start(t, enabled = '1') {
       assert.ok(next, 'unexpected transcription')
       const result = next
       next = null
-      return typeof result === 'function' ? result() : { text: result, detected: lang, uncertain: false }
+      return typeof result === 'function' ? result(pcm) : { text: result, detected: lang, uncertain: false }
     },
   }
-  const app = create({ DEMO_MIC: enabled }, () => { throw Error('Network must not be used') }, localASR)
+  const app = create({ DEMO_MIC: enabled, ...env }, () => { throw Error('Network must not be used') }, localASR)
   await new Promise(resolve => app.listen(0, '127.0.0.1', resolve))
   t.after(() => new Promise(resolve => app.close(resolve)))
   const base = 'http://127.0.0.1:' + app.address().port
@@ -132,4 +132,71 @@ test('review microphone respects the switch and stays off private operator sessi
     assert.equal((await audio('/api/customer/audio', privateSession.token, privateState.version)).status, 409)
     assert.equal(calls.length, 0)
   }
+})
+
+test('health reports a valid Render commit without changing the response body', async t => {
+  for (const value of ['a'.repeat(40), 'invalid']) {
+    const { json } = await start(t, '0', { RENDER_GIT_COMMIT: value })
+    const res = await json('/api/health')
+    assert.equal(res.headers.get('x-release-commit'), value.length === 40 ? value : null)
+    assert.deepEqual(await res.json(), { ok: true })
+  }
+})
+
+test('unintelligible audio and low-confidence spoken yes invalidate old proposals', async t => {
+  const { json, audio, set } = await start(t)
+  for (const input of ['blank', 'low', 'browser']) {
+    const token = (await (await json('/api/demo', { lang: 'en' })).json()).token
+    const headers = { 'x-session': token }
+    let state = await (await json('/api/customer', undefined, headers)).json()
+    const message = (text, opts = {}) => json('/api/customer/message', {
+      id: randomUUID(), version: state.version, text, ...opts,
+    }, headers)
+    assert.equal((await message('', { voice: true, uncertain: true })).status, 409)
+    assert.equal((await message('yes', { uncertain: true })).status, 400)
+    assert.equal((await message('yes', { voice: true, uncertain: false })).status, 400)
+    const slot = state.windows.findLast(w => w.slot === 'evening')
+    state = await (await message(slot.date + ' evening')).json()
+    assert.equal(state.proposal, 'reattempt')
+    if (input === 'browser') {
+      state = await (await message('yes', { voice: true, uncertain: true })).json()
+    } else {
+      set(() => ({ text: input === 'blank' ? '' : 'yes', uncertain: true }))
+      state = await (await audio('/api/customer/audio', token, state.version)).json()
+    }
+    assert.equal(state.proposal, null)
+    assert.equal(state.phase, 'open')
+    assert.match(state.speechText, /repeat the day/)
+    state = await (await message('yes')).json()
+    assert.equal(state.outcome, undefined)
+    assert.equal(state.proposal, null)
+  }
+})
+
+test('concurrent uploads and late silence are rejected, PCM wiped even on failure', async t => {
+  const { json, audio, set } = await start(t)
+  const token = (await (await json('/api/demo', { lang: 'en' })).json()).token
+  const headers = { 'x-session': token }
+  let state = await (await json('/api/customer', undefined, headers)).json()
+  const send = () => audio('/api/customer/audio', token, state.version)
+  const started = Promise.withResolvers(), finish = Promise.withResolvers()
+  let captured
+  set(pcm => { captured = pcm; started.resolve(); return finish.promise })
+  const first = send()
+  await started.promise
+  try {
+    assert.equal((await send()).status, 409)
+    const response = await json('/api/customer/message', {
+      id: randomUUID(), text: 'tomorrow morning', version: state.version,
+    }, headers)
+    assert.equal(response.status, 200)
+    state = await response.json()
+  } finally { finish.resolve(null) }
+  assert.equal((await first).status, 409)
+  assert.ok(captured.every(x => x === 0))
+  set(pcm => { captured = pcm; throw Object.assign(Error('unavailable'), { status: 503 }) })
+  assert.equal((await send()).status, 503)
+  assert.ok(captured.every(x => x === 0))
+  set('STOP')
+  assert.equal((await (await send()).json()).stopped, true)
 })
